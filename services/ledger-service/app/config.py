@@ -1,9 +1,15 @@
-from pydantic import PostgresDsn, ValidationError
+from typing import Annotated
+
+from pydantic import PostgresDsn, StringConstraints, ValidationError
 from pydantic_settings import BaseSettings
+
+Sha256Hex = Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F]{64}$")]
 
 
 class Settings(BaseSettings):
     database_url: PostgresDsn
+    payment_client_secret_sha256: Sha256Hex
+    ticket_client_secret_sha256: Sha256Hex
 
 
 def load_settings() -> Settings:

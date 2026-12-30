@@ -85,6 +85,8 @@ services:
     build: services/ledger-service
     environment:
       DATABASE_URL: postgres://ledger_app:${LEDGER_APP_PASSWORD:?}@postgres:5432/ledger_db
+      PAYMENT_CLIENT_SECRET_SHA256: ${PAYMENT_TO_LEDGER_SECRET_SHA256:?run ./scripts/setup-env.sh again}
+      TICKET_CLIENT_SECRET_SHA256: ${TICKET_TO_LEDGER_SECRET_SHA256:?run ./scripts/setup-env.sh again}
     depends_on:
       ledger-migrate: { condition: service_completed_successfully }
 

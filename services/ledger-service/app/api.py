@@ -1,38 +1,38 @@
-import logging
-from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 
-from app.api_response import ApiResponse, fail, ok
-
-logger = logging.getLogger(__name__)
-
-type Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
-
-
-class HealthStatus(BaseModel):
-    status: str
+from app.common.body_limit import BodyLimitMiddleware
+from app.common.client_auth import ClientHashes
+from app.common.correlation import CorrelationIdMiddleware
+from app.common.database import Database
+from app.common.errors import register_error_handlers
+from app.health import health_routes
+from app.journals.routes import journal_routes
+from app.reports.routes import report_routes
 
 
-def create_app(ping_database: Callable[[], None], lifespan: Lifespan | None = None) -> FastAPI:
-    """Build the API. ping_database raises when the service's own database does not answer."""
-    app = FastAPI(title="Ledger Service", docs_url=None, redoc_url=None, lifespan=lifespan)
+def create_app(database: Database, clients: ClientHashes) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        database.open()
+        yield
+        database.close()
 
-    @app.get("/health/live")
-    def live() -> ApiResponse[HealthStatus]:
-        return ok(HealthStatus(status="live"))
-
-    @app.get("/health/ready", response_model=ApiResponse[HealthStatus])
-    def ready() -> ApiResponse[HealthStatus] | JSONResponse:
-        try:
-            ping_database()
-        except Exception:
-            logger.exception("Readiness check failed")
-            body = fail("NOT_READY", "The database is not reachable.")
-            return JSONResponse(body.model_dump(), status_code=503)
-        return ok(HealthStatus(status="ready"))
-
+    app = FastAPI(
+        title="Ledger Service",
+        version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+    )
+    register_error_handlers(app)
+    # The last one added runs first, so refused bodies also get a correlation ID.
+    app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(CorrelationIdMiddleware)
+    app.include_router(health_routes(database))
+    app.include_router(journal_routes(database, clients))
+    app.include_router(report_routes(database, clients))
     return app

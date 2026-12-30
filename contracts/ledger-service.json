@@ -1,0 +1,743 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ledger Service",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/internal/events": {
+      "post": {
+        "summary": "Post a payment event",
+        "operationId": "receive_event_internal_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PostedJournal_NoneType_"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already posted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PostedJournal_NoneType_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientId": []
+          },
+          {
+            "clientSecret": []
+          }
+        ]
+      }
+    },
+    "/internal/journal-entries": {
+      "get": {
+        "summary": "Journals with their lines, newest first",
+        "operationId": "journals_internal_journal_entries_get",
+        "security": [
+          {
+            "clientId": []
+          },
+          {
+            "clientSecret": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_Journal__PageMeta_"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/internal/trial-balance": {
+      "get": {
+        "summary": "Debit and credit totals per account up to a time",
+        "operationId": "balance_internal_trial_balance_get",
+        "security": [
+          {
+            "clientId": []
+          },
+          {
+            "clientSecret": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_TrialBalance_NoneType_"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountBalance": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "normalSide": {
+            "type": "string",
+            "title": "Normalside"
+          },
+          "debitMinor": {
+            "type": "integer",
+            "title": "Debitminor"
+          },
+          "creditMinor": {
+            "type": "integer",
+            "title": "Creditminor"
+          },
+          "balanceMinor": {
+            "type": "integer",
+            "title": "Balanceminor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "type",
+          "normalSide",
+          "debitMinor",
+          "creditMinor",
+          "balanceMinor"
+        ],
+        "title": "AccountBalance"
+      },
+      "ApiResponse_PostedJournal_NoneType_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostedJournal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "type": "null",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[PostedJournal, NoneType]"
+      },
+      "ApiResponse_TrialBalance_NoneType_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialBalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "type": "null",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[TrialBalance, NoneType]"
+      },
+      "ApiResponse_list_Journal__PageMeta_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Journal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[list[Journal], PageMeta]"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Details",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorMeta": {
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "title": "Correlationid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "correlationId"
+        ],
+        "title": "ErrorMeta"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[NoneType, ErrorMeta]"
+      },
+      "Journal": {
+        "properties": {
+          "journalId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Journalid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Eventid"
+          },
+          "eventType": {
+            "type": "string",
+            "title": "Eventtype"
+          },
+          "transactionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Transactionid"
+          },
+          "transactionNo": {
+            "type": "string",
+            "title": "Transactionno"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Orderid"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "title": "Amountminor"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurredat"
+          },
+          "postedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Postedat"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/JournalLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "journalId",
+          "eventId",
+          "eventType",
+          "transactionId",
+          "transactionNo",
+          "orderId",
+          "description",
+          "amountMinor",
+          "currency",
+          "occurredAt",
+          "postedAt",
+          "lines"
+        ],
+        "title": "Journal"
+      },
+      "JournalLine": {
+        "properties": {
+          "accountCode": {
+            "type": "string",
+            "title": "Accountcode"
+          },
+          "accountName": {
+            "type": "string",
+            "title": "Accountname"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "title": "Amountminor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "accountCode",
+          "accountName",
+          "direction",
+          "amountMinor"
+        ],
+        "title": "JournalLine"
+      },
+      "PageMeta": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "limit"
+        ],
+        "title": "PageMeta"
+      },
+      "PaymentData": {
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Paymentid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Orderid"
+          },
+          "transactionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Transactionid"
+          },
+          "transactionNo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{1,64}$",
+            "title": "Transactionno"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amountminor"
+          },
+          "currency": {
+            "type": "string",
+            "const": "AED",
+            "title": "Currency"
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,32}$",
+            "title": "Method"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "paymentId",
+          "orderId",
+          "transactionId",
+          "transactionNo",
+          "amountMinor",
+          "currency",
+          "method"
+        ],
+        "title": "PaymentData"
+      },
+      "PaymentEvent": {
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Eventid"
+          },
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z._]{1,64}$",
+            "title": "Type"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurredat",
+            "ge": "2000-01-01T00:00:00Z",
+            "lt": "9000-01-01T00:00:00Z"
+          },
+          "correlationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlationid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PaymentData"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eventId",
+          "type",
+          "occurredAt",
+          "data"
+        ],
+        "title": "PaymentEvent"
+      },
+      "PostedJournal": {
+        "properties": {
+          "journalId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Journalid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "journalId"
+        ],
+        "title": "PostedJournal"
+      },
+      "TrialBalance": {
+        "properties": {
+          "journalCount": {
+            "type": "integer",
+            "title": "Journalcount"
+          },
+          "debitMinor": {
+            "type": "integer",
+            "title": "Debitminor"
+          },
+          "creditMinor": {
+            "type": "integer",
+            "title": "Creditminor"
+          },
+          "isBalanced": {
+            "type": "boolean",
+            "title": "Isbalanced"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountBalance"
+            },
+            "type": "array",
+            "title": "Accounts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "journalCount",
+          "debitMinor",
+          "creditMinor",
+          "isBalanced",
+          "accounts"
+        ],
+        "title": "TrialBalance"
+      }
+    },
+    "securitySchemes": {
+      "clientId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Client-Id"
+      },
+      "clientSecret": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Client-Secret"
+      }
+    }
+  }
+}

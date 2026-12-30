@@ -2,7 +2,7 @@
 
 Sells three ticket types, simulates card and QR payments, and records every payment in a double-entry ledger.
 
-**Status:** the foundation (Phase 0), Ticket Service (Phase 2) and Payment Service (Phase 3) are complete. Tickets can be ordered and paid for by card or QR through the API. The Ledger Service and web pages have no business features yet. Progress follows the roadmap in the [architecture plan](docs/stage-1-architecture-plan.md#16-phased-implementation-roadmap).
+**Status:** the foundation (Phase 0), Ticket Service (Phase 2), Payment Service (Phase 3) and Ledger Service (Phase 4) are complete. Tickets can be ordered and paid for by card or QR through the API, and every payment is recorded in the ledger. The web pages have no business features yet. Progress follows the roadmap in the [architecture plan](docs/stage-1-architecture-plan.md#16-phased-implementation-roadmap).
 
 | Part | Stack | Folder |
 |---|---|---|
@@ -68,13 +68,32 @@ The body of `confirm` is one of these:
 
 A card succeeds at once. A QR payment succeeds after 8 seconds. Card numbers are checked in memory and never stored or logged. The full description is in [contracts/payment-service.json](contracts/payment-service.json).
 
-Payment results are saved together with the payment and then sent to the other services until they accept them. Events for the Ledger Service wait until that service is built.
+Payment results are saved together with the payment and then sent to the other services until they accept them.
 
 **To add a payment method,** write one class that implements `PaymentMethodHandler` and add it to the list in `services/payment-service/src/main.ts`.
 
+## Ledger Service API
+
+This service is internal only. The gateway does not expose it.
+
+| Request | Purpose |
+|---|---|
+| `POST /internal/events` | Post a payment, for the Payment Service only. A repeated event changes nothing |
+| `GET /internal/journal-entries` | Journals with their lines, for the Ticket Service only |
+| `GET /internal/trial-balance?before=...` | Debit and credit totals up to a time, for the Ticket Service only |
+
+Each payment becomes one journal. An order of 700.00 AED looks like this:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 1010 Payment Gateway Clearing | 700.00 | |
+| 4000 Ticket Sales Revenue | | 700.00 |
+
+PostgreSQL itself refuses unbalanced journals and any change to a posted one. The full description is in [contracts/ledger-service.json](contracts/ledger-service.json).
+
 ## Run the tests
 
-The Ticket and Payment Service tests start their own PostgreSQL container, so Docker must be running.
+The service tests start their own PostgreSQL container, so Docker must be running.
 
 | Part | Command, from its folder |
 |---|---|
