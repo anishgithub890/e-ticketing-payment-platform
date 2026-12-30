@@ -36,7 +36,7 @@ The challenge asks for a simple e-ticketing system that simulates real payments,
 
 | Requirement | What was built |
 |---|---|
-| Three ticket types: Gold 100, Premium 200 and VIP 500 AED, 100 of each | React shop with live totals and availability. Tickets are held for 10 minutes and cannot be oversold. The demo offers **200 of each** instead of 100, see [assumptions](#13-assumptions-and-trade-offs) |
+| Three ticket types: Gold 100, Premium 200 and VIP 500 AED, 100 of each | React shop with live totals and availability. Tickets are held for 10 minutes and cannot be oversold |
 | Checkout with card or QR | A card succeeds at once. A UPI or QRIS code succeeds after 8 seconds |
 | Transaction ID, payment reference, timestamp | Shown on the receipt, which survives a refresh |
 | Transaction record and double-entry ledger | One transaction and one balanced journal per payment |
@@ -593,7 +593,7 @@ The service tests run against a real PostgreSQL in Docker, not a replacement. Th
 
 | Risk | How it is tested |
 |---|---|
-| Overselling | 250 simultaneous orders for 200 VIP tickets: exactly 200 succeed |
+| Overselling | 150 simultaneous orders for 100 VIP tickets: exactly 100 succeed |
 | Paying twice | 20 simultaneous confirmations: one transaction. Confirmation and cancellation racing 100 times: always one winner |
 | Repeated or changed events | Simultaneous copies count once. Each changed fact gives `409` |
 | Wrong bookkeeping | Unbalanced, empty and edited journals are refused by the database |
@@ -631,7 +631,7 @@ To connect a copy of this repository, on the free plan for public projects:
 **Assumptions**
 
 - Every card with a valid number and expiry date succeeds, and every QR code is paid after 8 seconds, as the challenge asks. So there are no declined payments and no refunds.
-- The challenge sets a quota of 100 per type. The demo deliberately offers 200, so that it does not sell out while several people review it. The quota is one value in the database, set by migration `20261230000006_quota_200.sql`. It is for one event. An order can have up to 10 tickets of each type.
+- The quota of 100 per type is for one event. An order can have up to 10 tickets of each type.
 - Customers have no account. The checkout token lives in the browser tab, so closing the tab loses access to the order and its tickets. The page asks customers to save them.
 - Revenue is booked at payment, as in the challenge's example. Strict accounting might defer it until the event.
 - UPI and QRIS are simulated in AED. The real systems use INR and IDR.
