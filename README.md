@@ -1,6 +1,6 @@
 # E-Ticketing & Payment Simulation Platform
 
-Sells three ticket types, simulates card and QR payments, and records every payment in a double-entry ledger.
+Sells three ticket types, simulates card and QR payments, issues an admission ticket with its own QR code for each purchased ticket, and records every payment in a double-entry ledger.
 
 [![CI](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml)
 
@@ -36,7 +36,7 @@ flowchart LR
 
 | Service | Owns | Never does |
 |---|---|---|
-| Ticket | Prices, stock, orders, 10-minute holds, backoffice sign-in and views | Handle card details |
+| Ticket | Prices, stock, orders, 10-minute holds, admission tickets, backoffice sign-in and views | Handle card details |
 | Payment | Payments, transactions, delivery of payment events | Change stock or post to the ledger |
 | Ledger | Accounts and balanced journals that cannot be changed | Decide whether a payment is valid |
 
@@ -47,9 +47,17 @@ Each service has its own database and login, and cannot open the others. Service
 1. The Ticket Service sets the price from its own data and holds the tickets in one database statement, so they cannot be oversold.
 2. The browser pays at the Payment Service. A repeated request returns the first result instead of charging again.
 3. The Payment Service saves the transaction and one event for each receiver together, then sends the events until they are accepted (transactional outbox).
-4. The Ticket Service marks the order as paid. The Ledger Service posts one journal. Both accept an identical repeat without doing anything, and refuse one in which any fact has changed.
+4. The Ticket Service marks the order as paid and issues one admission ticket per purchased ticket, in one database transaction. The Ledger Service posts one journal. Both accept an identical repeat without doing anything, and refuse one in which any fact has changed.
 
 If a service is down, payments continue and the events arrive later. The reasoning behind each decision is in the [architecture plan](docs/stage-1-architecture-plan.md).
+
+### Admission tickets
+
+- Two Gold and one VIP ticket become three admission tickets, each with its own number and QR code. Customers can print them, or save one or all as PDF.
+- **Never too few or too many:** tickets are added in the same transaction that marks the order as paid. Only one event can do that, and the database allows each position in an order once. If anything fails, the order stays unpaid and the event is sent again.
+- **Older orders:** the Ticket Service issues tickets for paid orders without any at startup and every 30 seconds.
+- **The QR code** contains only a random code such as `ETICKET-ADMIT:1:…`, never order or payment data. It is not a payment code. The codes of the payment page are separate.
+- **PDFs** are created in the browser with [jsPDF](https://github.com/parallax/jsPDF), which loads only when someone downloads. This needs nothing on the server and keeps the codes sharp.
 
 ## Run locally
 
@@ -124,7 +132,7 @@ To test the same deployment files on your computer, start the stack with Docker 
 |---|---|
 | `/` | Choose tickets |
 | `/checkout/{orderId}` | Pay by card or QR before the hold ends |
-| `/confirmation/{orderId}` | Receipt with transaction ID, reference and time |
+| `/confirmation/{orderId}` | Receipt with transaction ID, reference and time, and the admission tickets to print or save as PDF |
 | `/backoffice` | Ticket availability, and whether orders, payments and ledger agree. Needs sign-in |
 | `/backoffice/transactions`, `/backoffice/ledger` | All transactions and journal entries. Need sign-in |
 | `/docs` | API documentation of all three services (Swagger UI) |
@@ -144,6 +152,7 @@ Try the APIs in the browser at <http://localhost:8088/docs>, or follow the examp
 | `GET /api/ticket-types` | Prices and available tickets |
 | `POST /api/orders` | Hold tickets for 10 minutes. Needs an `Idempotency-Key` header with a UUID |
 | `GET /api/orders/{orderId}` | Order status. Needs the checkout token |
+| `GET /api/orders/{orderId}/tickets` | Admission tickets of a paid order. Needs the checkout token |
 | `POST /api/orders/{orderId}/payment` | Start payment. Needs the checkout token. |
 | `POST /internal/payment-events` | Payment result, for the Payment Service only |
 | `POST`, `GET`, `DELETE /api/backoffice/session` | Sign in, see who is signed in, sign out |
@@ -159,6 +168,12 @@ The answer contains `orderId` and `checkoutToken`. Start the payment with them:
 
 ```bash
 curl -s -X POST http://localhost:8088/api/orders/$ORDER_ID/payment -H "Authorization: Bearer $CHECKOUT_TOKEN"
+```
+
+After payment, get the admission tickets:
+
+```bash
+curl -s http://localhost:8088/api/orders/$ORDER_ID/tickets -H "Authorization: Bearer $CHECKOUT_TOKEN"
 ```
 
 ### Payment Service
@@ -222,7 +237,7 @@ The service tests start their own PostgreSQL container, so Docker must be runnin
 
 CI shows the coverage of each service on the summary page of the run and keeps the full reports. CI fails when a service is below 80%.
 
-The browser tests make about 14 real purchases of demo tickets in the local stack, so they use up stock.
+The browser tests make about 18 real purchases of demo tickets in the local stack, so they use up stock.
 
 ## Environment variables
 
@@ -246,9 +261,10 @@ The services also limit the requests per minute from one address: `RateLimits__O
 **Assumptions**
 
 - Every valid card succeeds and every QR code is paid after 8 seconds, as the challenge asks. There are no refunds, because it does not ask for them.
-- Customers do not need an account. A token in the browser tab protects each order, so closing the tab loses access to it.
+- Customers do not need an account. A token in the browser tab protects each order, so closing the tab loses access to the order and its tickets. The page asks customers to save them.
 - An order can have up to 10 tickets of each type and holds them for 10 minutes.
 - There is one administrator, who can only read.
+- Admission tickets are always valid. There is no scanner that marks them as used, so a copy cannot be told apart.
 
 **Trade-offs**
 

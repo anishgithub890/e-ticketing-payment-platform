@@ -207,6 +207,13 @@ k3s needs [at least 2 cores and 2 GB](https://docs.k3s.io/installation/requireme
 - **Trade-off:** less standard than RFC 9457, but predictable across three languages.
 - **Complexity:** low / low.
 
+### ADR-13: Admission tickets issued with the paid order, PDFs made in the browser
+- **Decision:** the Ticket Service issues one ticket per purchased unit in the transaction that marks the order `PAID`. The browser creates PDFs with jsPDF.
+- **Alternatives:** a separate ticket service, issuing in a later job, or PDFs on the server.
+- **Rationale:** in one transaction there is no paid order without tickets and no ticket without payment. jsPDF loads only on download (130 KB compressed), and draws the code as vectors that stay sharp. A server library would add load to a small server.
+- **Trade-off:** the admission token is stored readable, so the code is the same on every visit. Someone who can read the database could copy tickets. Deriving tokens from a key would avoid that, but losing the key would invalidate every ticket.
+- **Complexity:** low / low.
+
 ---
 
 ## 6. System architecture and diagrams
@@ -294,7 +301,7 @@ sequenceDiagram
 
     par Outbox to Ticket
         P->>T: payment.succeeded
-        Note over T: Order PAID, reserved becomes sold
+        Note over T: One DB transaction<br/>order PAID, event stored, reserved becomes sold,<br/>one admission ticket per purchased unit
         T-->>P: 200
     and Outbox to Ledger
         P->>L: payment.succeeded
@@ -302,6 +309,37 @@ sequenceDiagram
         L-->>P: 200 or 201
     end
 ```
+
+**From payment to tickets:**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Browser
+    participant P as Payment Service
+    participant T as Ticket Service
+    participant D as ticket_db
+
+    P->>T: payment.succeeded
+    T->>D: BEGIN, order PENDING_PAYMENT to PAID
+    alt This event changed the order
+        T->>D: Store event, move stock, insert tickets 1..n, COMMIT
+        T-->>P: 200
+    else Already paid by the identical event
+        T->>D: ROLLBACK
+        T-->>P: 200, nothing issued
+    else Anything fails
+        T->>D: ROLLBACK
+        T-->>P: error, the outbox sends the event again
+    end
+    loop Every second until tickets are there
+        U->>T: GET /api/orders/{id}, then /tickets
+        T-->>U: tickets with admission codes
+    end
+    Note over U: Show, print or save as PDF
+```
+
+Every 30 seconds and at startup, the Ticket Service also issues tickets for paid orders that have none. These are orders paid before this feature, or by an older version during an update.
 
 ### 6.4 Reservation expiry
 
@@ -336,6 +374,8 @@ erDiagram
     TICKET_TYPES ||--|| TICKET_INVENTORY : "has stock"
     TICKET_TYPES ||--o{ ORDER_ITEMS : "sold as"
     ORDERS ||--|{ ORDER_ITEMS : contains
+    ORDERS ||--o| PAYMENT_EVENTS : "paid by"
+    ORDER_ITEMS ||--o{ ISSUED_TICKETS : "admits with"
     ORDERS ||..o| PAYMENTS : "order_id"
     PAYMENTS ||--o| TRANSACTIONS : produces
     PAYMENTS ||--o{ OUTBOX_EVENTS : emits
@@ -371,6 +411,23 @@ erDiagram
         smallint ticket_type_id PK, FK
         int quantity
         bigint unit_price_minor
+    }
+    PAYMENT_EVENTS {
+        uuid event_id PK
+        uuid order_id FK, UK
+        uuid transaction_id UK
+        text transaction_no UK
+    }
+    ISSUED_TICKETS {
+        uuid id PK
+        text ticket_no UK
+        uuid order_id FK, UK
+        smallint ticket_type_id FK
+        int sequence_no UK
+        bigint unit_price_minor
+        text status
+        text admission_token UK
+        timestamptz issued_at
     }
     PAYMENTS {
         uuid id PK
@@ -518,6 +575,8 @@ PaymentService
 | `ticket_inventory` | `ticket_type_id SMALLINT`, `quota INT`, `reserved INT`, `sold INT` | PK/FK → `ticket_types`; CHECK all ≥ 0; **CHECK `reserved + sold <= quota`** |
 | `orders` | `id UUID`, `status TEXT`, `total_minor BIGINT`, `currency CHAR(3)`, `idempotency_key UUID`, `request_hash BYTEA`, `checkout_token_hash BYTEA`, `token_key_id TEXT`, `payment_id UUID NULL`, `expires_at`, `created_at`, `paid_at NULL` | PK `id`; UNIQUE `idempotency_key`; UNIQUE `payment_id`; CHECK status; CHECK `(status = 'PAID') = (paid_at IS NOT NULL)`; CHECK paid ⇒ `payment_id` set; partial index on `expires_at` where pending |
 | `order_items` | `order_id UUID`, `ticket_type_id SMALLINT`, `quantity INT`, `unit_price_minor BIGINT` | PK (`order_id`, `ticket_type_id`); FKs to both parents; CHECK quantity 1-10; index on `ticket_type_id` |
+| `payment_events` | `event_id UUID`, `event_type TEXT`, `order_id UUID`, `payment_id UUID`, `transaction_id UUID`, `transaction_no TEXT`, `amount_minor BIGINT`, `currency CHAR(3)`, `method TEXT`, `occurred_at`, `received_at` | PK `event_id`; FK `order_id`; UNIQUE `order_id`, `payment_id`, `transaction_id`, `transaction_no`; append-only |
+| `issued_tickets` | `id UUID`, `ticket_no TEXT`, `order_id UUID`, `ticket_type_id SMALLINT`, `sequence_no INT`, `unit_price_minor BIGINT`, `status TEXT`, `admission_token TEXT`, `issued_at` | PK `id`; UNIQUE `ticket_no`; UNIQUE `admission_token`; **UNIQUE (`order_id`, `sequence_no`)**; composite FK (`order_id`, `ticket_type_id`) → `order_items`; append-only |
 | `admin_users` | `id UUID`, `username TEXT`, `password_hash TEXT`, `created_at` | PK `id`; unique index on `lower(username)` |
 
 `unit_price_minor` is a snapshot, so a later price change never rewrites an old order. `paid_at` is the time the payment completed, copied from the event.
@@ -542,7 +601,7 @@ PaymentService
 | Table | Columns | Constraints and indexes |
 |---|---|---|
 | `ledger_accounts` | `id SMALLINT`, `code TEXT`, `name TEXT`, `type TEXT`, `normal_side TEXT` | PK `id`; UNIQUE `code`; CHECK type and side |
-| `journal_entries` | `id UUID`, `event_id UUID`, `event_type TEXT`, `transaction_id UUID`, `transaction_no TEXT`, `order_id UUID`, `description TEXT`, `amount_minor BIGINT`, `currency CHAR(3)`, `occurred_at`, `posted_at` | PK `id`; **UNIQUE `event_id`**; **UNIQUE (`transaction_id`, `event_type`)**; CHECK amount > 0; index on `posted_at DESC` |
+| `journal_entries` | `id UUID`, `event_id UUID`, `event_type TEXT`, `transaction_id UUID`, `transaction_no TEXT`, `order_id UUID`, `description TEXT`, `amount_minor BIGINT`, `currency CHAR(3)`, `payment_id UUID NULL`, `method TEXT NULL`, `occurred_at`, `posted_at` | PK `id`; **UNIQUE `event_id`**; **UNIQUE (`transaction_id`, `event_type`)**, also for `transaction_no` and `payment_id`; CHECK amount > 0; index on `posted_at DESC` |
 | `ledger_entries` | `id BIGINT`, `journal_id UUID`, `account_id SMALLINT`, `direction TEXT`, `amount_minor BIGINT` | PK `id`; FKs to journal and account; CHECK amount > 0; CHECK direction is DEBIT or CREDIT; indexes on `journal_id` and `account_id` |
 
 Seed accounts: `1010 Payment Gateway Clearing` (asset, debit) and `4000 Ticket Sales Revenue` (revenue, credit).
@@ -572,7 +631,7 @@ All use PostgreSQL's default `READ COMMITTED`. Safety comes from row locks and c
 | Create order | Order, items, stock reservation |
 | Confirm card / complete QR | Payment `SUCCEEDED`, transaction row, two outbox rows |
 | Start QR | Payment `PROCESSING`, due time |
-| Apply payment to order | Order `PAID` and `payment_id`, `reserved - n`, `sold + n` (only if still pending) |
+| Apply payment to order | Order `PAID` and `payment_id`, accepted event, `reserved - n`, `sold + n`, one ticket per unit (only if still pending) |
 | Expire order | Order `EXPIRED`, `reserved - n` (only if still pending) |
 | Post journal | Journal and all its lines |
 
@@ -609,6 +668,7 @@ Stock rows are always updated in ascending `ticket_type_id`, so two mixed orders
 | `GET /api/ticket-types` | Public | - | `[{code, name, priceMinor, currency, quota, available}]` | - |
 | `POST /api/orders` | Public + `Idempotency-Key` (UUID) | `{items:[{code, quantity}]}` | `201` new, `200` replay: `{orderId, status, canPay, items, totalMinor, currency, expiresAt, serverTime, checkoutToken}` | `409 INSUFFICIENT_STOCK`, `409 CHECKOUT_SESSION_ENDED`, `422 IDEMPOTENCY_KEY_REUSED` |
 | `GET /api/orders/{id}` | Checkout token | - | Order as above without the token, plus `paymentId` (null until registered) | `404` |
+| `GET /api/orders/{id}/tickets` | Checkout token | - | `{orderId, transactionNo, currency, tickets:[{ticketNo, sequenceNo, code, name, unitPriceMinor, status, issuedAt, admissionCode}]}`. Empty list while a paid order waits for its tickets | `404`, `409 ORDER_NOT_PAID` |
 | `POST /api/orders/{id}/payment` | Checkout token | - | `{paymentId}`, same result every time, also once `PAID` or when a payment started in time passes the deadline | `409 ORDER_EXPIRED`, `503 PAYMENT_UNAVAILABLE` |
 | `POST /internal/payment-events` | Client: payment | Event below | `200`, also for duplicates | `409 EVENT_CONFLICT` if any fact differs from the order or from the accepted event, `409 ORDER_STATE_CONFLICT` if expired |
 | `POST /api/backoffice/session` | Public, rate limited | `{username, password}` | `200` + cookie | `401` (same message for unknown user) |
@@ -625,6 +685,7 @@ Order validation: 1-3 items, unique known codes, whole quantities 1-10.
 - `canPay` is true only while the order is pending and before its deadline.
 - **Payment event with no stored payment ID:** the event is trusted because only the Payment Service can send it, and it allows one payment per order. The receiver matches on order, amount and currency, and saves the payment ID in the same update. A *different* stored ID is a conflict.
 - **Repeated payment event:** the accepted event is stored in `payment_events` together with the paid order. A repeat must equal it in event ID, type, payment, order, transaction ID and reference, amount, currency, method and time (in milliseconds). Only the correlation ID may differ. Orders paid before this table existed are compared by order, payment, amount, currency and time.
+- **Admission code:** `ETICKET-ADMIT:1:` followed by 256 random bits. It contains no order or payment data, and is neither a web link nor a UPI or QRIS code, so no payment app can act on it.
 - Responses containing the token are sent with `Cache-Control: no-store`.
 
 ### 9.2 Payment Service
@@ -802,7 +863,7 @@ It compares totals, not individual rows. Two errors that cancel out exactly woul
 |---|---|---|
 | `/` | Choose tickets | `TicketCard`, `QuantityStepper`, `OrderSummary` |
 | `/checkout/:orderId` | Pay | `HoldCountdown`, `PaymentMethodPicker`, `CardForm`, `QrPanel` |
-| `/confirmation/:orderId` | Receipt | `Receipt`: transaction ID, reference, time |
+| `/confirmation/:orderId` | Receipt and admission tickets | `Receipt`, `IssuedTickets`, `TicketPass`: show, print, save as PDF |
 | `/backoffice/login` | Sign in | `LoginForm` |
 | `/backoffice` | Availability and reconciliation | `StockTable`, `ReconciliationPanel` |
 | `/backoffice/transactions` | History | `DataTable`, `Pagination` |
@@ -834,7 +895,7 @@ No Redux: there is almost no shared client state. API types are generated from O
 ### Loading and error states
 - Skeletons on first load, and visible empty states.
 - Field errors appear beside the field. Service errors have a Retry button that reuses the same idempotency key.
-- The receipt appears as soon as payment succeeds. If the order is not yet `PAID`, it says "Finalising your tickets".
+- The receipt appears as soon as payment succeeds. If the order is not yet `PAID`, it says "Finalising your tickets". The ticket section shows a placeholder until the tickets are issued.
 - The site is public, so the card form says **"Demo: do not enter a real card"** and offers a test number.
 - Labels, keyboard use, visible focus and live announcements for payment status are included.
 
@@ -849,6 +910,7 @@ No Redux: there is almost no shared client state. API types are generated from O
 | **Backoffice** | Hashed passwords (ASP.NET Core `PasswordHasher`), strict cookie, 8-hour limit, login rate limit. The admin is created or updated at startup from secrets, and the service refuses to start without them. One role, read-only. Every backoffice route **denies access by default**, and a test calls each one without a session |
 | **Input** | Schema validation at every edge, body size limit, parameterised SQL only |
 | **Card data** | Never stored, logged or sent to another service. Request bodies are never logged. A test searches the database and logs for the test card number |
+| **Admission tickets** | Opened only with the checkout token of the same order. Codes are random and cannot be guessed. A copied code looks valid, so a real entrance would mark codes as used |
 | **Secrets** | `.env` locally (git-ignored), Kubernetes Secrets online, GitHub Secrets in CI. Services refuse to start if one is missing |
 | **Network** | Only 80, 443 and SSH are open. `/internal` is not routed, and still requires credentials. NetworkPolicy is optional hardening |
 | **Browser** | HTTPS, HSTS, Content Security Policy, no cross-origin access |
@@ -910,6 +972,10 @@ Tests are written first for business rules. Target: at least 80% coverage per se
 | 18 | Order expires with no payment ever registered, then a delayed registration arrives | Stock released once, payment is `CANCELLED` and cannot be paid |
 | 19 | Payment event for an order with no stored payment ID, and one with a different stored ID | First marks it `PAID` and stores the ID, second returns `409` |
 | 20 | Rotate the token key, then use an old token and retry the original order request | Old token works, retry returns the same token. After key removal: `409` |
+| 21 | 20 simultaneous copies of the event for 2 Gold and 1 VIP | Exactly 3 different tickets, the same after a restart |
+| 22 | Ticket insert fails during the payment event, then the event is repeated | Order stays unpaid with stock held, then is paid with all tickets |
+| 23 | Tickets requested with another order's token, for an unpaid and for an expired order | `404`, then `409` twice |
+| 24 | Browser: buy by card and by QR, download single and combined PDFs, scan the codes | Same codes as on the page |
 
 ---
 
