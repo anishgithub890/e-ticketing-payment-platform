@@ -16,6 +16,8 @@ public sealed class TicketDbContext(DbContextOptions<TicketDbContext> options) :
 
     public DbSet<AcceptedPaymentEvent> PaymentEvents => Set<AcceptedPaymentEvent>();
 
+    public DbSet<IssuedTicket> IssuedTickets => Set<IssuedTicket>();
+
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -44,6 +46,11 @@ public sealed class TicketDbContext(DbContextOptions<TicketDbContext> options) :
         });
 
         modelBuilder.Entity<AcceptedPaymentEvent>().ToTable("payment_events").HasKey(accepted => accepted.EventId);
+        modelBuilder.Entity<IssuedTicket>(entity =>
+        {
+            entity.ToTable("issued_tickets");
+            entity.HasOne(ticket => ticket.TicketType).WithMany().HasForeignKey(ticket => ticket.TicketTypeId);
+        });
         modelBuilder.Entity<AdminUser>().ToTable("admin_users");
 
         // Column names are the property names in snake_case: PriceMinor becomes price_minor.

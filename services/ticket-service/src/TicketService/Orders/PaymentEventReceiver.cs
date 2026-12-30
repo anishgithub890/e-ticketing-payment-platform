@@ -2,12 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TicketService.Common;
 using TicketService.Data;
+using TicketService.Tickets;
 
 namespace TicketService.Orders;
 
-/// <summary>Marks an order as paid. Safe to call any number of times with the same event.</summary>
+/// <summary>Marks an order as paid, moves its stock and issues its tickets, all or nothing. Safe to call any number of times with the same event.</summary>
 public sealed partial class PaymentEventReceiver(
-    TicketDbContext database, TicketStock stock, ILogger<PaymentEventReceiver> logger)
+    TicketDbContext database, TicketStock stock, TicketIssuer tickets, ILogger<PaymentEventReceiver> logger)
 {
     public async Task<PaymentEventResult> ApplyAsync(PaymentEvent paymentEvent, CancellationToken cancellationToken)
     {
@@ -16,6 +17,7 @@ public sealed partial class PaymentEventReceiver(
         if (await TryAcceptAsync(received, cancellationToken))
         {
             await stock.MarkSoldAsync(received.OrderId, cancellationToken);
+            await tickets.IssueAsync(received.OrderId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return new PaymentEventResult(received.OrderId, OrderStatus.Paid);
         }

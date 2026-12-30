@@ -5,11 +5,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using TicketService.Backoffice;
 using TicketService.Common;
 using TicketService.Orders;
 using TicketService.Payments;
+using TicketService.Tickets;
 
 namespace TicketService.Tests;
 
@@ -116,11 +116,9 @@ public sealed class TestApp : IAsyncDisposable
             {
                 services.AddSingleton<TimeProvider>(Time);
                 services.AddSingleton<IPaymentClient>(Payments);
-                // Tests run the expiry themselves, so the timer must not interfere.
-                var worker = services.Single(service =>
-                    service.ServiceType == typeof(IHostedService)
-                    && service.ImplementationType == typeof(OrderExpiryWorker));
-                services.Remove(worker);
+                // Tests run this work themselves, so the timers must not interfere.
+                services.Remove(services.Single(service => service.ImplementationType == typeof(OrderExpiryWorker)));
+                services.Remove(services.Single(service => service.ImplementationType == typeof(MissingTicketsWorker)));
                 services.Remove(services.Single(service => service.ImplementationType == typeof(AdminAccountSetup)));
                 services.AddHttpClient<PaymentReportClient>().ConfigurePrimaryHttpMessageHandler(() => Reports);
                 services.AddHttpClient<LedgerReportClient>().ConfigurePrimaryHttpMessageHandler(() => Reports);
@@ -178,6 +176,9 @@ public sealed class TestApp : IAsyncDisposable
     public Task<HttpResponseMessage> GetOrderAsync(Guid orderId, string? token) =>
         SendWithTokenAsync(HttpMethod.Get, $"/api/orders/{orderId}", token);
 
+    public Task<HttpResponseMessage> GetTicketsAsync(Guid orderId, string? token) =>
+        SendWithTokenAsync(HttpMethod.Get, $"/api/orders/{orderId}/tickets", token);
+
     public Task<HttpResponseMessage> StartPaymentAsync(OrderResponse order) =>
         SendWithTokenAsync(HttpMethod.Post, $"/api/orders/{order.OrderId}/payment", order.CheckoutToken);
 
@@ -211,6 +212,12 @@ public sealed class TestApp : IAsyncDisposable
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<OrderExpiry>().ExpireDueOrdersAsync(default);
+    }
+
+    public async Task<int> IssueMissingTicketsAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MissingTickets>().IssueAsync(default);
     }
 
     public static PaymentEvent EventFor(OrderResponse order, Guid paymentId) => new(

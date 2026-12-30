@@ -57,6 +57,26 @@ public sealed record AcceptedPaymentEvent
     public required DateTimeOffset OccurredAt { get; init; }
 }
 
+public static class IssuedTicketStatus
+{
+    public const string Valid = "VALID";
+}
+
+/// <summary>One admission ticket. It never changes after it was issued.</summary>
+public sealed class IssuedTicket
+{
+    public required Guid Id { get; init; }
+    public required string TicketNo { get; init; }
+    public required Guid OrderId { get; init; }
+    public required short TicketTypeId { get; init; }
+    public required int SequenceNo { get; init; }
+    public required long UnitPriceMinor { get; init; }
+    public required string Status { get; init; }
+    public required string AdmissionToken { get; init; }
+    public required DateTimeOffset IssuedAt { get; init; }
+    public TicketType? TicketType { get; init; }
+}
+
 public sealed class AdminUser
 {
     public required Guid Id { get; init; }

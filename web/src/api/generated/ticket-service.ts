@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{orderId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the admission tickets of a paid order. Needs its checkout token as a bearer token. */
+        get: operations["GetOrderTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{orderId}/payment": {
         parameters: {
             query?: never;
@@ -292,6 +309,12 @@ export interface components {
             error: null | components["schemas"]["ApiError"];
             meta: null | components["schemas"]["ApiMeta"];
         };
+        ApiResponseOfOrderTicketsResponse: {
+            success: boolean;
+            data: null | components["schemas"]["OrderTicketsResponse"];
+            error: null | components["schemas"]["ApiError"];
+            meta: null | components["schemas"]["ApiMeta"];
+        };
         ApiResponseOfPaymentEventResult: {
             success: boolean;
             data: null | components["schemas"]["PaymentEventResult"];
@@ -339,6 +362,19 @@ export interface components {
             sold: number;
             /** Format: int32 */
             available: number;
+        };
+        IssuedTicketResponse: {
+            ticketNo: string;
+            /** Format: int32 */
+            sequenceNo: number;
+            code: string;
+            name: string;
+            /** Format: int64 */
+            unitPriceMinor: number;
+            status: string;
+            /** Format: date-time */
+            issuedAt: string;
+            admissionCode: string;
         };
         JournalLineResponse: {
             accountCode: string;
@@ -401,6 +437,13 @@ export interface components {
             /** Format: uuid */
             paymentId: null | string;
             checkoutToken: null | string;
+        };
+        OrderTicketsResponse: {
+            /** Format: uuid */
+            orderId: string;
+            transactionNo: null | string;
+            currency: string;
+            tickets: components["schemas"]["IssuedTicketResponse"][];
         };
         PagedResponseOfJournalResponse: {
             success: boolean;
@@ -639,6 +682,55 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    GetOrderTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfOrderTicketsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -51,8 +51,10 @@ public sealed class TestDatabase : IAsyncLifetime
     public Task ResetAsync() => ExecuteAsync(
         "ticket_owner",
         "ALTER TABLE payment_events DISABLE TRIGGER payment_events_append_only; "
-        + "TRUNCATE payment_events, order_items, orders, admin_users; "
+        + "ALTER TABLE issued_tickets DISABLE TRIGGER issued_tickets_append_only; "
+        + "TRUNCATE issued_tickets, payment_events, order_items, orders, admin_users; "
         + "ALTER TABLE payment_events ENABLE TRIGGER payment_events_append_only; "
+        + "ALTER TABLE issued_tickets ENABLE TRIGGER issued_tickets_append_only; "
         + "UPDATE ticket_inventory SET quota = 100, reserved = 0, sold = 0");
 
     public Task ExecuteAsOwnerAsync(string sql) => ExecuteAsync("ticket_owner", sql);

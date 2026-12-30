@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using TicketService.Common;
 using TicketService.Data;
+using TicketService.Tickets;
 
 namespace TicketService.Orders;
 
@@ -20,6 +21,10 @@ public static class OrderEndpoints
             .WithName("GetOrder")
             .WithSummary("Returns an order. Needs its checkout token as a bearer token.")
             .WithErrors(401, 404);
+        app.MapGet("/api/orders/{orderId:guid}/tickets", GetTicketsAsync)
+            .WithName("GetOrderTickets")
+            .WithSummary("Returns the admission tickets of a paid order. Needs its checkout token as a bearer token.")
+            .WithErrors(401, 404, 409);
         app.MapPost("/api/orders/{orderId:guid}/payment", StartPaymentAsync)
             .WithName("StartPayment")
             .WithSummary("Registers the payment for an order. Repeating it returns the same payment.")
@@ -63,6 +68,14 @@ public static class OrderEndpoints
         var order = await checkout.GetAsync(orderId, ReadToken(context.Request), cancellationToken);
         PreventCaching(context.Response);
         return TypedResults.Ok(ApiResponse.Ok(ToResponse(order, checkout, time, token: null)));
+    }
+
+    private static async Task<Ok<ApiResponse<OrderTicketsResponse>>> GetTicketsAsync(
+        Guid orderId, OrderTickets tickets, HttpContext context, CancellationToken cancellationToken)
+    {
+        var result = await tickets.GetAsync(orderId, ReadToken(context.Request), cancellationToken);
+        PreventCaching(context.Response);
+        return TypedResults.Ok(ApiResponse.Ok(result));
     }
 
     private static async Task<Ok<ApiResponse<OrderPaymentResponse>>> StartPaymentAsync(

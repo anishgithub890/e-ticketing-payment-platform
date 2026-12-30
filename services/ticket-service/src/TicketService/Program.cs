@@ -8,6 +8,7 @@ using TicketService.Common;
 using TicketService.Data;
 using TicketService.Orders;
 using TicketService.Payments;
+using TicketService.Tickets;
 
 const int MaxRequestBytes = 16 * 1024;
 
@@ -55,6 +56,10 @@ builder.Services.AddScoped<OrderCheckout>();
 builder.Services.AddScoped<OrderExpiry>();
 builder.Services.AddScoped<PaymentEventReceiver>();
 builder.Services.AddHostedService<OrderExpiryWorker>();
+builder.Services.AddScoped<TicketIssuer>();
+builder.Services.AddScoped<OrderTickets>();
+builder.Services.AddScoped<MissingTickets>();
+builder.Services.AddHostedService<MissingTicketsWorker>();
 builder.Services.AddScoped<AdminAccount>();
 builder.Services.AddScoped<Reconciliation>();
 builder.Services.AddHostedService<AdminAccountSetup>();
