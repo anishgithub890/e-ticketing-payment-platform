@@ -31,7 +31,7 @@ cd /opt/eticket
 
 # Before k3s starts, so that Traefik starts with these settings.
 install -D -m 600 deploy/k8s/server/traefik.yaml /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
-curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$K3S_VERSION" sh -s - --secrets-encryption --write-kubeconfig-mode 600
+curl -sfL --proto "=https" https://get.k3s.io | INSTALL_K3S_VERSION="$K3S_VERSION" sh -s - --secrets-encryption --write-kubeconfig-mode 600
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 until [[ "$(kubectl get nodes 2>/dev/null)" == *" Ready"* ]]; do sleep 2; done
 

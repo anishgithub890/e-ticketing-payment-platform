@@ -51,7 +51,7 @@ resolve=(--insecure --connect-to "$domain:443:127.0.0.1:18443" --connect-to "$do
 ./deploy/scripts/smoke-test.sh "https://$domain" "${resolve[@]}"
 
 # Buys a ticket and finds it in the backoffice, so all services must reach each other.
-(cd e2e && BASE_URL="https://$domain:18443" npx playwright test backoffice --project desktop)
+(cd e2e && BASE_URL="https://$domain:18443" ./node_modules/.bin/playwright test backoffice --project desktop)
 
 kube() { kubectl -n eticket "$@"; }
 from_web() { kube exec deploy/web -- wget -qO- -T 3 "$1"; }

@@ -18,6 +18,8 @@ begin=(
   "/d:sonar.test.inclusions=**/test/**,**/tests/**,e2e/**"
   "/d:sonar.coverage.exclusions=**/test/**,**/tests/**,e2e/**,scripts/**,web/src/docs/**,**/main.ts,**/main.tsx,**/*.config.ts"
   "/d:sonar.python.version=3.13"
+  # The .sql files are for PostgreSQL. Without this they are checked with rules for Oracle.
+  "/d:sonar.plsql.file.suffixes=.pks,.pkb"
   # The last step waits for the result and fails if the Quality Gate fails.
   "/d:sonar.qualitygate.wait=true"
   "/d:sonar.qualitygate.timeout=300"
