@@ -10,9 +10,11 @@ A solution to the *Full-Stack Engineer Code Challenge*: customers buy event tick
 | **Ticket Service** | [![C# 14](https://img.shields.io/badge/C%23-14-512BD4?style=flat-square)](services/ticket-service) [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)](services/ticket-service) |
 | **Payment Service** | [![Node.js 24](https://img.shields.io/badge/Node.js-24-417E38?style=flat-square&logo=nodedotjs&logoColor=white)](services/payment-service) [![TypeScript 6.0](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](services/payment-service) [![Fastify 5](https://img.shields.io/badge/Fastify-5-B45309?style=flat-square&logo=fastify&logoColor=white)](services/payment-service) |
 | **Ledger Service** | [![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)](services/ledger-service) [![FastAPI 0.170](https://img.shields.io/badge/FastAPI-0.170-00796B?style=flat-square&logo=fastapi&logoColor=white)](services/ledger-service) |
-| **Data and delivery** | [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)](#5-database-design) [![Docker Compose](https://img.shields.io/badge/Docker-Compose-1D63ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Kubernetes on k3s](https://img.shields.io/badge/Kubernetes-k3s-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](deploy) [![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI/CD-2088FF?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml) |
+| **Data and delivery** | [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)](#5-database-design) [![Docker Compose](https://img.shields.io/badge/Docker-Compose-1D63ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Kubernetes on k3s](https://img.shields.io/badge/Kubernetes-k3s-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](deploy) [![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI/CD-2088FF?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml) [![AWS EC2](https://img.shields.io/badge/AWS-EC2-C2570C?style=flat-square)](docs/deployment.md) |
 
-> **Live demo:** not online yet. The deployment is built and tested on a temporary Kubernetes cluster in CI, but no public server is connected. The address will be added here once it has been verified.
+> **Live demo:** **<https://e-ticketing7.duckdns.org>** · [API documentation](https://e-ticketing7.duckdns.org/docs) · [Backoffice](https://e-ticketing7.duckdns.org/backoffice)
+>
+> Payments are simulated. Use the test card offered in the form, never a real one. The backoffice sign-in is not published here; please ask for it.
 
 **Topics the challenge requires**
 
@@ -59,7 +61,7 @@ One addition to the challenge: each purchased ticket becomes an **admission tick
 | **Browser tests** | Playwright, axe for accessibility | [`e2e`](e2e) |
 | **Local environment** | Docker Compose, nginx as gateway | [`docker-compose.yml`](docker-compose.yml) |
 | **CI/CD** | GitHub Actions, GitHub Container Registry | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
-| **Deployment** | Kubernetes (k3s 1.37), Traefik, Let's Encrypt. AWS EC2 is the planned server, not in use yet | [`deploy`](deploy) |
+| **Deployment** | Kubernetes (k3s 1.37), Traefik, Let's Encrypt. AWS EC2, Ubuntu 24.04 | [`deploy`](deploy) |
 
 ## 3. System architecture
 
@@ -314,13 +316,13 @@ Do not enter a real card. The payment form offers a test card.
 
 ## 8. Deployment
 
-**State:** the scripts and Kubernetes files are complete, and CI deploys them to a temporary k3s cluster on every push. Not yet tried on a real server: `setup-server.sh`, the Let's Encrypt certificate and rate limits by visitor address.
+The demo runs on one AWS EC2 server, paid from the credits of the AWS Free plan. Its configuration, costs, monitoring and clean-up are described in [docs/deployment.md](docs/deployment.md).
 
 ```mermaid
 flowchart LR
     G["Push to main"] --> CI["GitHub Actions<br/>test, build"]
     CI -->|images| R["GitHub Container Registry"]
-    CI -->|"SSH, deploy command only"| K
+    CI -->|"SSH, open only while deploying"| K
     U["Visitors"] -->|"HTTPS 443"| K
     R --> K
     subgraph K["AWS EC2, Ubuntu, k3s"]
@@ -333,7 +335,7 @@ flowchart LR
 
 ### Set up the server once
 
-1. **Create the server.** An x86 EC2 instance with Ubuntu 24.04, 2 CPUs and 4 GB of memory (for example `c7i-flex.large`), 20 GB of disk and an Elastic IP. Open ports 80 and 443 to everyone. Port 22 must be reachable for GitHub Actions, which has no fixed addresses; sign-in works only with a key. Any similar Ubuntu server also works. **This can cost money:** check your AWS credit and set a budget alert first.
+1. **Create the server.** An x86 EC2 instance with Ubuntu 24.04, 2 CPUs and 4 GB of memory (for example `c7i-flex.large`), 20 GB of disk and an Elastic IP. Open ports 80 and 443 to everyone. Open port 22 only to your own address. Any similar Ubuntu server also works. **This can cost money:** check your AWS credit and set a budget alert first.
 
 2. **DNS.** Point an `A` record, for example a free name from DuckDNS or No-IP, to the server. It must work before the first deployment, because Let's Encrypt checks it. Traefik then gets and renews the HTTPS certificate and redirects HTTP to HTTPS.
 
@@ -350,16 +352,19 @@ flowchart LR
    ssh ubuntu@tickets.example.com 'sudo bash setup-server.sh tickets.example.com eticket-ci.pub'
    ```
 
-5. **Connect GitHub.** In the repository settings under "Secrets and variables" → "Actions", add:
+5. **Let GitHub in while it deploys.** Its runners have no fixed addresses. Attach a second, empty firewall group to the server, and create an IAM role that may only change the rules of that group and that trusts only the `production` job of this repository (OpenID Connect). No AWS key is needed.
+
+6. **Connect GitHub.** Create the environment `production`, limited to `main`, and add these settings:
 
    | Kind | Name | Value |
    |---|---|---|
-   | Secret | `DEPLOY_SSH_KEY` | Content of `eticket-ci` |
+   | Secret of `production` | `DEPLOY_SSH_KEY` | Content of `eticket-ci` |
    | Variable | `DEPLOY_HOST` | Address of the server |
    | Variable | `DEPLOY_DOMAIN` | `tickets.example.com` |
+   | Variable | `AWS_DEPLOY_ROLE`, `AWS_REGION`, `AWS_SSH_GROUP` | The role, the region and the ID of the empty group. Not needed on servers outside AWS |
    | Variable | `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan -t ed25519 <server>`, compared with the key shown on the server |
 
-6. **Deploy.** Push to `main`, or run the CI workflow again. The container images must be public in the GitHub Container Registry, as they are for this repository.
+7. **Deploy.** Push to `main`, or run the CI workflow again. The container images must be public in the GitHub Container Registry, as they are for this repository.
 
 ### What CI does
 
@@ -388,7 +393,7 @@ flowchart LR
   sudo /opt/eticket/deploy/scripts/reset-demo.sh
   ```
 
-- **Clean up:** terminate the EC2 instance, check that its disk is gone, release the Elastic IP, delete the DNS record, and remove `DEPLOY_HOST` and `DEPLOY_SSH_KEY` from GitHub.
+- **Pause or clean up:** see [docs/deployment.md](docs/deployment.md#clean-up-after-the-interview).
 
 ### Test the deployment locally
 
@@ -654,4 +659,4 @@ None of these is implemented:
 
 This project was built with AI assistance. Claude Code wrote code, tests and documentation under my direction, and OpenAI Codex was used for an independent audit. I set the requirements, chose and approved the architecture, and am responsible for the result.
 
-**More documentation:** [Architecture plan](docs/stage-1-architecture-plan.md) · [Payment method guide](docs/payment-methods.md) · [Configuration](docs/configuration.md)
+**More documentation:** [Architecture plan](docs/stage-1-architecture-plan.md) · [Payment method guide](docs/payment-methods.md) · [Configuration](docs/configuration.md) · [Live server](docs/deployment.md)
