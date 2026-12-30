@@ -47,7 +47,7 @@ Each service has its own database and login, and cannot open the others. Service
 1. The Ticket Service sets the price from its own data and holds the tickets in one database statement, so they cannot be oversold.
 2. The browser pays at the Payment Service. A repeated request returns the first result instead of charging again.
 3. The Payment Service saves the transaction and one event for each receiver together, then sends the events until they are accepted (transactional outbox).
-4. The Ticket Service marks the order as paid. The Ledger Service posts one journal. Both ignore an event they already have.
+4. The Ticket Service marks the order as paid. The Ledger Service posts one journal. Both accept an identical repeat without doing anything, and refuse one in which any fact has changed.
 
 If a service is down, payments continue and the events arrive later. The reasoning behind each decision is in the [architecture plan](docs/stage-1-architecture-plan.md).
 
@@ -75,7 +75,7 @@ To sign in to the backoffice, use `BACKOFFICE_USERNAME` and `BACKOFFICE_PASSWORD
 
 ## Deploy
 
-Every push to `main` runs CI: lint, build, tests with coverage, secret scan, the whole stack in Docker, browser tests, and a deployment to a temporary Kubernetes cluster. CI then publishes the tested images to the GitHub Container Registry, tagged with the commit. If a server is configured, it deploys them there.
+Every push to `main` runs CI: lint, build, tests with coverage, secret scan, the whole stack in Docker, browser tests, and a deployment to a temporary Kubernetes cluster. When everything has passed, CI publishes the tested images to the GitHub Container Registry, tagged with the commit. If a server is configured, it deploys them there.
 
 You need one x86 Ubuntu server with at least 4 GB of memory, ports 22, 80 and 443 open, and a domain name that points to it.
 
@@ -103,6 +103,12 @@ You need one x86 Ubuntu server with at least 4 GB of memory, ports 22, 80 and 44
 4. Push to `main`, or run the CI workflow again.
 
 A deployment runs the database migrations first. If they fail, or a new version does not become ready, the previous version keeps running. To roll back, run CI again for an earlier commit. Traefik gets and renews the HTTPS certificate from Let's Encrypt.
+
+**Reset the demo:** when the tickets are sold out, run this on the server as root. It deletes all orders, payments and journals, and asks for confirmation first.
+
+```bash
+/opt/eticket/deploy/scripts/reset-demo.sh
+```
 
 To test the same deployment files on your computer, start the stack with Docker Compose, run `npm ci` in `e2e`, and then:
 
@@ -182,7 +188,7 @@ A card succeeds at once. A QR payment succeeds after 8 seconds. Card numbers are
 
 Payment results are saved together with the payment and then sent to the other services until they accept them.
 
-**To add a payment method,** write one class that implements `PaymentMethodHandler` and add it to the list in `services/payment-service/src/main.ts`.
+**To add a payment method,** write one handler for the Payment Service and one definition for the web pages. Each is added to one list. The [payment method guide](docs/payment-methods.md) shows both with a complete wallet example, and explains what a real bank transfer or cryptocurrency payment would need in addition.
 
 ### Ledger Service
 
@@ -190,7 +196,7 @@ This service is internal only. The gateway does not expose it.
 
 | Request | Purpose |
 |---|---|
-| `POST /internal/events` | Post a payment, for the Payment Service only. A repeated event changes nothing |
+| `POST /internal/events` | Post a payment, for the Payment Service only. An identical repeat changes nothing, and one with any changed fact gets `409 EVENT_CONFLICT` |
 | `GET /internal/journal-entries` | Journals with their lines, for the Ticket Service only |
 | `GET /internal/trial-balance?before=...` | Debit and credit totals up to a time, for the Ticket Service only |
 
@@ -220,7 +226,7 @@ The browser tests make about 14 real purchases of demo tickets in the local stac
 
 ## Environment variables
 
-`.env.example` lists every variable. `setup-env.sh` fills the empty ones with random secrets in `.env`, which Git ignores. After an update, run it again to add new variables. Existing values stay unchanged.
+`.env.example` lists every variable for running locally. `setup-env.sh` fills the empty ones with random secrets in `.env`, which Git ignores. After an update, run it again to add new variables. Existing values stay unchanged.
 
 | Variables | Used for |
 |---|---|
@@ -231,7 +237,9 @@ The browser tests make about 14 real purchases of demo tickets in the local stac
 | `*_TO_*_SECRET`, `*_SECRET_SHA256` | Calls between services. The receiver only has the hash |
 | `BACKOFFICE_USERNAME`, `BACKOFFICE_PASSWORD` | Backoffice sign-in, at least 12 characters for the password |
 
-Services refuse to start when a setting is missing. Optional settings limit the requests per minute from one address: `RateLimits__OrdersPerMinute` (30), `RateLimits__SignInsPerMinute` (10) and `CONFIRMS_PER_MINUTE` (30).
+Services refuse to start when a setting is missing.
+
+The services also limit the requests per minute from one address: `RateLimits__OrdersPerMinute` (30) and `RateLimits__SignInsPerMinute` (10) in the Ticket Service, `CONFIRMS_PER_MINUTE` (30) in the Payment Service. Kubernetes uses these defaults. `docker-compose.yml` sets higher values, because all local tests share one address.
 
 ## Assumptions and trade-offs
 
