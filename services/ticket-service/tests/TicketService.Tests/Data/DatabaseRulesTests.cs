@@ -7,7 +7,7 @@ namespace TicketService.Tests;
 public sealed class DatabaseRulesTests(TestDatabase database) : DatabaseTest(database)
 {
     [Theory]
-    [InlineData("UPDATE ticket_inventory SET reserved = 60, sold = 41", PostgresErrorCodes.CheckViolation)]
+    [InlineData("UPDATE ticket_inventory SET reserved = 160, sold = 41", PostgresErrorCodes.CheckViolation)]
     [InlineData("UPDATE ticket_inventory SET reserved = -1", PostgresErrorCodes.CheckViolation)]
     [InlineData("UPDATE ticket_inventory SET quota = 1000", PostgresErrorCodes.InsufficientPrivilege)]
     [InlineData("UPDATE ticket_types SET price_minor = 1", PostgresErrorCodes.InsufficientPrivilege)]

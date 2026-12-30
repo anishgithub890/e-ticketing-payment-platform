@@ -61,7 +61,7 @@ public sealed class BackofficeReportTests(TestDatabase database) : DatabaseTest(
         var gold = (await GetAsync("inventory")).GetProperty("data")[0];
 
         Assert.Equal(
-            """{"code":"GOLD","name":"Gold","quota":100,"reserved":3,"sold":2,"available":95}""", gold.GetRawText());
+            """{"code":"GOLD","name":"Gold","quota":200,"reserved":3,"sold":2,"available":195}""", gold.GetRawText());
     }
 
     [Fact]

@@ -14,9 +14,9 @@ public sealed class OrderCreationTests(TestDatabase database) : DatabaseTest(dat
 
         Assert.Equal(
             [
-                new TicketTypeResponse("GOLD", "Gold", 10000, "AED", 100, 100),
-                new TicketTypeResponse("PREMIUM", "Premium", 20000, "AED", 100, 100),
-                new TicketTypeResponse("VIP", "VIP", 50000, "AED", 100, 100),
+                new TicketTypeResponse("GOLD", "Gold", 10000, "AED", 200, 200),
+                new TicketTypeResponse("PREMIUM", "Premium", 20000, "AED", 200, 200),
+                new TicketTypeResponse("VIP", "VIP", 50000, "AED", 200, 200),
             ],
             await TestApp.ReadAsync<List<TicketTypeResponse>>(response));
     }
@@ -111,7 +111,7 @@ public sealed class OrderCreationTests(TestDatabase database) : DatabaseTest(dat
     [Fact]
     public async Task When_one_type_is_short_nothing_is_reserved_and_the_key_can_be_reused()
     {
-        await Database.ExecuteAsOwnerAsync("UPDATE ticket_inventory SET sold = 99 WHERE ticket_type_id = 3");
+        await Database.ExecuteAsOwnerAsync("UPDATE ticket_inventory SET sold = 199 WHERE ticket_type_id = 3");
         var key = Guid.NewGuid();
 
         var refused = await App.PostOrderAsync(new
@@ -158,13 +158,13 @@ public sealed class OrderCreationTests(TestDatabase database) : DatabaseTest(dat
     }
 
     [Fact] // Key test 1
-    public async Task With_150_simultaneous_buyers_exactly_100_get_a_vip_ticket()
+    public async Task With_250_simultaneous_buyers_exactly_200_get_a_vip_ticket()
     {
-        var responses = await Task.WhenAll(Enumerable.Range(0, 150).Select(_ => App.OrderAsync("VIP", 1)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 250).Select(_ => App.OrderAsync("VIP", 1)));
 
-        Assert.Equal(100, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+        Assert.Equal(200, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
         Assert.Equal(50, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
-        Assert.Equal((100, 0), await Database.StockAsync("VIP"));
+        Assert.Equal((200, 0), await Database.StockAsync("VIP"));
     }
 
     [Fact] // Key test 2
@@ -187,7 +187,7 @@ public sealed class OrderCreationTests(TestDatabase database) : DatabaseTest(dat
         for (var round = 0; round < 10; round++)
         {
             await Database.ResetAsync();
-            await Database.ExecuteAsOwnerAsync("UPDATE ticket_inventory SET sold = 99 WHERE ticket_type_id = 3");
+            await Database.ExecuteAsOwnerAsync("UPDATE ticket_inventory SET sold = 199 WHERE ticket_type_id = 3");
             var key = Guid.NewGuid();
 
             var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => App.OrderAsync("VIP", 1, key)));
@@ -195,7 +195,7 @@ public sealed class OrderCreationTests(TestDatabase database) : DatabaseTest(dat
             Assert.All(responses, response => Assert.True(response.IsSuccessStatusCode));
             var orders = await Task.WhenAll(responses.Select(TestApp.ReadAsync<OrderResponse>));
             Assert.Single(orders.Select(order => order.OrderId).Distinct());
-            Assert.Equal((1, 99), await Database.StockAsync("VIP"));
+            Assert.Equal((1, 199), await Database.StockAsync("VIP"));
         }
     }
 }

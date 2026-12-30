@@ -34,7 +34,7 @@ Deployment is k3s on a single VM with HTTPS, built and deployed by GitHub Action
 | ID | Requirement | Class | Design | Measurable acceptance criterion |
 |---|---|---|---|---|
 | F1 | React single-page app | M | React + Vite | Navigation works without full page reloads |
-| F2 | Gold 100 / Premium 200 / VIP 500 AED, quota 100 each | M | Seed migration | API returns exactly these prices and quotas on a fresh database |
+| F2 | Gold 100 / Premium 200 / VIP 500 AED, quota 100 each | M | Seed migration | API returns exactly these prices and quotas on a fresh database. Later raised to 200 each for the demo |
 | F3 | Total calculated | M | Server calculates, UI previews | 2 Gold + 1 VIP gives 700.00 AED. A price sent by the client is rejected |
 | F4 | Move to checkout through an API | P | `POST /api/orders` | Checkout loads from an order ID and survives refresh |
 | F5 | Credit card, any valid number succeeds | M | Card handler, Luhn check | `4242 4242 4242 4242` succeeds. An invalid number gets a field error and creates no transaction |
@@ -952,7 +952,7 @@ Tests are written first for business rules. Target: at least 80% coverage per se
 
 | # | Test | Expected |
 |---|---|---|
-| 1 | 150 simultaneous orders for 1 VIP each | Exactly 100 succeed, 50 get `409`, reserved = 100 |
+| 1 | 250 simultaneous orders for 1 VIP each | Exactly 200 succeed, 50 get `409`, reserved = 200 |
 | 2 | Simultaneous mixed orders listing types in opposite order | No deadlock, correct counts |
 | 3 | 20 simultaneous confirms on one payment | 1 transaction, 2 outbox rows |
 | 4 | Confirm racing cancel, 100 rounds | Always one winner, stock always consistent |
