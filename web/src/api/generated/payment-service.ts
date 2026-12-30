@@ -25,11 +25,12 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description CARD needs details {number, expiryMonth, expiryYear}. QR needs details {scheme}, which is UPI or QRIS. */
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description One of: CARD, QR. */
                         method: string;
+                        /** @description Depends on the method, see the examples. */
                         details: {
                             [key: string]: unknown;
                         };

@@ -5,13 +5,11 @@ type Answer = paths["/api/payments/{id}"]["get"]["responses"][200]["content"]["a
 type ConfirmBody = paths["/api/payments/{id}/confirm"]["post"]["requestBody"]["content"]["application/json"];
 export type Payment = Answer["data"];
 
-export type QrScheme = "UPI" | "QRIS";
-export type PaymentChoice =
-  | {
-      readonly method: "CARD";
-      readonly details: { readonly number: string; readonly expiryMonth: number; readonly expiryYear: number };
-    }
-  | { readonly method: "QR"; readonly details: { readonly scheme: QrScheme } };
+/** The Payment Service decides which methods exist and checks their details. */
+export interface PaymentChoice {
+  readonly method: string;
+  readonly details: Readonly<Record<string, unknown>>;
+}
 
 export function getPayment(paymentId: string, token: string): Promise<Payment> {
   return request<Payment>(`/api/payments/${encodeURIComponent(paymentId)}`, { token });

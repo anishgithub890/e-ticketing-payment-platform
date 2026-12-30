@@ -1,5 +1,4 @@
 import { type ReactNode, type SyntheticEvent, useRef, useState } from "react";
-import type { PaymentChoice } from "../api/payments";
 import {
   type CardFields,
   type CardProblems,
@@ -10,17 +9,12 @@ import {
   testCard,
 } from "./card-rules";
 import styles from "./CardForm.module.css";
+import type { MethodFormProps } from "./payment-method";
 
 const EMPTY: CardFields = { number: "", expiry: "" };
 
-interface CardFormProps {
-  readonly submitLabel: string;
-  readonly isWorking: boolean;
-  readonly onPay: (choice: PaymentChoice) => void;
-}
-
 /** The card lives only in this component's memory and is cleared as soon as it is sent. */
-export function CardForm({ submitLabel, isWorking, onPay }: CardFormProps) {
+export function CardForm({ amount, isWorking, onPay }: MethodFormProps) {
   const [card, setCard] = useState(EMPTY);
   const [problems, setProblems] = useState<CardProblems>({});
   const numberInput = useRef<HTMLInputElement>(null);
@@ -41,7 +35,7 @@ export function CardForm({ submitLabel, isWorking, onPay }: CardFormProps) {
     } else if (found.expiry || !expiry) {
       expiryInput.current?.focus();
     } else {
-      onPay({ method: "CARD", details: { number: card.number, ...expiry } });
+      onPay({ number: card.number, ...expiry });
       setCard(EMPTY);
     }
   };
@@ -90,7 +84,7 @@ export function CardForm({ submitLabel, isWorking, onPay }: CardFormProps) {
         />
       </Field>
       <button type="submit" disabled={isWorking}>
-        {isWorking ? "Paying…" : submitLabel}
+        {isWorking ? "Paying…" : `Pay ${amount}`}
       </button>
     </form>
   );

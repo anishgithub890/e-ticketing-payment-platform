@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findCardProblems, formatCardNumber, formatExpiry, parseExpiry, testCard } from "../../src/checkout/card-rules";
+import { findCardProblems, formatCardNumber, formatExpiry, parseExpiry, testCard } from "../../../src/checkout/methods/card-rules";
 
 const NOW = new Date("2026-12-30T12:00:00Z");
 const VALID = { number: "4242 4242 4242 4242", expiry: "12/26" };

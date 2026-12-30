@@ -21,6 +21,9 @@ const BRANDS: readonly (readonly [string, RegExp])[] = [
 /** Accepts every valid card number. The number is dropped here and never reaches other code. */
 export class CardPaymentHandler implements PaymentMethodHandler {
   readonly method = "CARD";
+  readonly examples = [
+    { summary: "Card", details: { number: "4242 4242 4242 4242", expiryMonth: 12, expiryYear: 2030 } },
+  ];
 
   validate(details: Readonly<Record<string, unknown>>, at: Date): SafeDetails {
     const card = cardSchema.safeParse(details);
@@ -40,10 +43,6 @@ export class CardPaymentHandler implements PaymentMethodHandler {
 
   start(): StartResult {
     return { outcome: "succeeded", paymentReference: createReference("CARD") };
-  }
-
-  complete(): never {
-    throw new Error("Card payments finish immediately and are never pending");
   }
 }
 

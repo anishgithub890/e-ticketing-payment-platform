@@ -70,6 +70,6 @@ test.each([
   expect(problemOf(details)).toMatchObject({ statusCode: 400, code: "INVALID_REQUEST" });
 });
 
-test("a card payment can never be pending", () => {
-  expect(() => handler.complete()).toThrow("never pending");
+test("a card payment finishes at once", () => {
+  expect(handler.start()).toMatchObject({ outcome: "succeeded" });
 });

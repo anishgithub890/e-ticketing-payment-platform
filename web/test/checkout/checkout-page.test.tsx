@@ -171,6 +171,21 @@ test("a QR payment still being processed is shown again after a refresh, even pa
   expect(await screen.findByTitle("Simulated UPI code")).toBeDefined();
 });
 
+test("a pending payment by a method these pages do not know is not shown as a QR code", async () => {
+  const pending = payment({ status: "PROCESSING", method: "BANK_TRANSFER", nextAction: null });
+  fakeApi({
+    [ROUTES.order]: () => ok(order()),
+    [ROUTES.payment]: inTurn(() => ok(pending), () => ok({ ...paidByCard(), method: "BANK_TRANSFER", display: {} })),
+  });
+  openCheckout();
+
+  const heading = await screen.findByRole("heading", { name: /^Your payment of AED\s200\.00 is being processed$/ });
+  expect(document.activeElement).toBe(heading);
+  expect(screen.queryByTitle(/Simulated/)).toBeNull();
+  await waitFor(receipt, { timeout: 3000 });
+  expect(screen.getByText("Bank transfer")).toBeDefined();
+});
+
 test("when the hold runs out, paying is no longer possible and a new order is offered", async () => {
   fakeApi({ ...open, [ROUTES.order]: () => ok(order({ expiresAt: new Date(Date.now() + 1000).toISOString() })) });
   openCheckout();

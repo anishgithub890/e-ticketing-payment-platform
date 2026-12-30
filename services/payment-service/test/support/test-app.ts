@@ -54,7 +54,7 @@ export class TestApp {
     const handlers = new HandlerRegistry([new CardPaymentHandler(), new QrPaymentHandler(), ...extraHandlers]);
     const payments = new PaymentService(pool, handlers);
     const app = new TestApp(pool, payments, (logs) => buildApp({
-      pool, payments, ticketSecretHash: sha256(TICKET_SECRET), confirmsPerMinute,
+      pool, payments, handlers, ticketSecretHash: sha256(TICKET_SECRET), confirmsPerMinute,
       logger: { level: "trace", stream: { write: (line: string) => void logs.push(line) } },
     }));
     app.fastify = await app.create(app.logs);

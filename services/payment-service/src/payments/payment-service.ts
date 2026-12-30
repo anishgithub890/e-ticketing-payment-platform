@@ -97,6 +97,9 @@ export class PaymentService {
         throw expired();
       }
       const result = handler.start(payment, display);
+      if (result.outcome === "pending" && !handler.complete) {
+        throw new Error(`The ${handler.method} handler starts pending payments but cannot complete them`);
+      }
       await this.applyStart(client, payment, confirmation, result, now);
       return requirePayment(await repository.findPayment(client, payment.id));
     });
@@ -110,9 +113,12 @@ export class PaymentService {
       if (payment.status !== "PROCESSING" || !payment.method || !payment.processAfter || now < payment.processAfter) {
         return null;
       }
-      const { paymentReference } = this.handlers.get(payment.method).complete(payment);
+      const completion = this.handlers.get(payment.method).complete?.(payment, payment.display ?? {});
+      if (!completion) {
+        throw new Error(`The ${payment.method} handler cannot complete a pending payment`);
+      }
       await repository.markPendingSucceeded(client, payment.id);
-      await recordSuccess(client, payment, payment.method, paymentReference, now, payment.correlationId ?? randomUUID());
+      await recordSuccess(client, payment, payment.method, completion.paymentReference, now, payment.correlationId ?? randomUUID());
       return { ...payment, status: "SUCCEEDED" };
     });
   }

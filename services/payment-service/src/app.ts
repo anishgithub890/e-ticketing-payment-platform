@@ -8,6 +8,7 @@ import { ApiError } from "./common/api-error.js";
 import { registerErrorHandling } from "./common/error-handler.js";
 import { registerHealthRoutes } from "./health-routes.js";
 import { registerInternalRoutes } from "./payments/internal-routes.js";
+import type { HandlerRegistry } from "./payments/methods/payment-method-handler.js";
 import type { PaymentService } from "./payments/payment-service.js";
 import { registerPublicRoutes } from "./payments/public-routes.js";
 
@@ -17,6 +18,7 @@ const SAFE_CORRELATION_ID = /^[A-Za-z0-9-]{1,64}$/;
 export interface AppDependencies {
   readonly pool: pg.Pool;
   readonly payments: PaymentService;
+  readonly handlers: HandlerRegistry;
   readonly ticketSecretHash: Buffer;
   /** Payment attempts per minute from one visitor address. */
   readonly confirmsPerMinute: number;
@@ -24,7 +26,7 @@ export interface AppDependencies {
 }
 
 export async function buildApp(dependencies: AppDependencies): Promise<FastifyInstance> {
-  const { pool, payments, ticketSecretHash, confirmsPerMinute, logger = true } = dependencies;
+  const { pool, payments, handlers, ticketSecretHash, confirmsPerMinute, logger = true } = dependencies;
   const app = Fastify({
     logger,
     bodyLimit: BODY_LIMIT_BYTES,
@@ -64,7 +66,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
       new ApiError(429, "TOO_MANY_REQUESTS", "Too many requests. Please wait a minute and try again."),
   });
   registerHealthRoutes(app, pool);
-  registerPublicRoutes(app, payments, confirmsPerMinute);
+  registerPublicRoutes(app, payments, handlers.list(), confirmsPerMinute);
   registerInternalRoutes(app, payments, pool, ticketSecretHash);
   await app.ready();
   return app;

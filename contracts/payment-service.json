@@ -36,23 +36,54 @@
                 "properties": {
                   "method": {
                     "type": "string",
-                    "maxLength": 32
+                    "maxLength": 32,
+                    "description": "One of: CARD, QR."
                   },
                   "details": {
                     "type": "object",
-                    "additionalProperties": {}
+                    "additionalProperties": {},
+                    "description": "Depends on the method, see the examples."
                   }
                 },
                 "required": [
                   "method",
                   "details"
                 ],
-                "additionalProperties": false,
-                "description": "CARD needs details {number, expiryMonth, expiryYear}. QR needs details {scheme}, which is UPI or QRIS."
+                "additionalProperties": false
+              },
+              "examples": {
+                "CARD-1": {
+                  "summary": "Card",
+                  "value": {
+                    "method": "CARD",
+                    "details": {
+                      "number": "4242 4242 4242 4242",
+                      "expiryMonth": 12,
+                      "expiryYear": 2030
+                    }
+                  }
+                },
+                "QR-1": {
+                  "summary": "UPI QR code",
+                  "value": {
+                    "method": "QR",
+                    "details": {
+                      "scheme": "UPI"
+                    }
+                  }
+                },
+                "QR-2": {
+                  "summary": "QRIS QR code",
+                  "value": {
+                    "method": "QR",
+                    "details": {
+                      "scheme": "QRIS"
+                    }
+                  }
+                }
               }
             }
-          },
-          "description": "CARD needs details {number, expiryMonth, expiryYear}. QR needs details {scheme}, which is UPI or QRIS."
+          }
         },
         "parameters": [
           {

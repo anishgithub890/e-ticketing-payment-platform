@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { Navigate, useParams } from "react-router";
 import { Loading } from "../common/Loading";
 import { FailureNotice } from "../common/Notice";
@@ -7,7 +8,7 @@ import { OrderSummary } from "../tickets/OrderSummary";
 import { CheckoutEnded } from "./CheckoutEnded";
 import { HoldCountdown } from "./HoldCountdown";
 import { PayPanel } from "./PayPanel";
-import { QrPanel } from "./QrPanel";
+import { waitingPanelFor } from "./methods/registry";
 import { type Checkout, useCheckout } from "./use-checkout";
 
 export function CheckoutPage() {
@@ -45,14 +46,14 @@ function CheckoutContent({ checkout }: { readonly checkout: Checkout }) {
 
 function OpenCheckout({ order, payment, token }: Extract<Checkout, { kind: "ready" }>) {
   const secondsLeft = useSecondsLeft(order.expiresAt, order.clockOffsetMs);
-  const isWaitingForQr = payment.status === "PROCESSING";
+  const isWaiting = payment.status === "PROCESSING";
   return (
     <>
-      {/* A started QR payment counts even if the hold ends, so a countdown would only worry people. */}
-      {!isWaitingForQr && <HoldCountdown secondsLeft={secondsLeft} />}
-      {isWaitingForQr ? (
+      {/* A started payment counts even if the hold ends, so a countdown would only worry people. */}
+      {!isWaiting && <HoldCountdown secondsLeft={secondsLeft} />}
+      {isWaiting ? (
         <div className="panel">
-          <QrPanel payment={payment} clockOffsetMs={order.clockOffsetMs} />
+          {createElement(waitingPanelFor(payment), { payment, clockOffsetMs: order.clockOffsetMs })}
         </div>
       ) : (
         <PayPanel payment={payment} token={token} isTimeUp={secondsLeft === 0} />

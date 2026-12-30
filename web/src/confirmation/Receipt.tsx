@@ -1,5 +1,6 @@
 import type { Payment } from "../api/payments";
 import type { Order } from "../api/tickets";
+import { describePayment } from "../checkout/methods/registry";
 import { formatMoney } from "../common/money";
 import { formatTime } from "../common/time";
 import styles from "./Receipt.module.css";
@@ -18,7 +19,7 @@ export function Receipt({ order, payment }: ReceiptProps) {
     ["Transaction ID", transaction.transactionId],
     ["Payment reference", transaction.paymentReference],
     ["Paid on", formatTime(transaction.completedAt)],
-    ["Paid with", describeMethod(payment)],
+    ["Paid with", describePayment(payment)],
   ] as const;
   return (
     <article className={styles.receipt} aria-label="Receipt">
@@ -43,10 +44,4 @@ export function Receipt({ order, payment }: ReceiptProps) {
       </dl>
     </article>
   );
-}
-
-function describeMethod({ method, display }: Payment): string {
-  return method === "CARD"
-    ? `${display?.["brand"] ?? "Card"} ending ${display?.["last4"] ?? ""}`
-    : `${display?.["scheme"] ?? "QR"} QR code`;
 }

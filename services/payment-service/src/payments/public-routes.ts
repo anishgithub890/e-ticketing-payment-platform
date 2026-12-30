@@ -6,6 +6,7 @@ import { readBearerToken } from "../common/credentials.js";
 import { errors, idParams, successSchema } from "../common/schemas.js";
 import type { Payment } from "./payment.js";
 import { logStatus } from "./payment-log.js";
+import type { PaymentMethodHandler } from "./methods/payment-method-handler.js";
 import type { PaymentService } from "./payment-service.js";
 
 const paymentSchema = z.object({
@@ -21,16 +22,23 @@ const paymentSchema = z.object({
   }).nullable(),
 });
 
-const confirmBody = z.strictObject({
-  method: z.string().max(32),
-  details: z.record(z.string(), z.unknown()),
-}).describe(
-  "CARD needs details {number, expiryMonth, expiryYear}. QR needs details {scheme}, which is UPI or QRIS.",
-);
+/** The description and examples come from the registered handlers, so they cannot become outdated. */
+function confirmBody(handlers: readonly PaymentMethodHandler[]) {
+  const names = handlers.map((handler) => handler.method).join(", ");
+  return z.strictObject({
+    method: z.string().max(32).describe(`One of: ${names}.`),
+    details: z.record(z.string(), z.unknown()).describe("Depends on the method, see the examples."),
+  }).meta({
+    "x-examples": Object.fromEntries(handlers.flatMap(({ method, examples }) =>
+      examples.map(({ summary, details }, index) => [`${method}-${String(index + 1)}`, { summary, value: { method, details } }]))),
+  });
+}
 
 const security = [{ checkoutToken: [] }];
 
-export function registerPublicRoutes(app: FastifyInstance, payments: PaymentService, confirmsPerMinute: number): void {
+export function registerPublicRoutes(
+  app: FastifyInstance, payments: PaymentService, handlers: readonly PaymentMethodHandler[], confirmsPerMinute: number,
+): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
 
   routes.post("/api/payments/:id/confirm", {
@@ -40,7 +48,7 @@ export function registerPublicRoutes(app: FastifyInstance, payments: PaymentServ
       security,
       params: idParams,
       headers: z.object({ "idempotency-key": z.guid() }),
-      body: confirmBody,
+      body: confirmBody(handlers),
       response: { 200: successSchema(paymentSchema), ...errors(400, 401, 404, 409, 422, 429, 503) },
     },
   }, async (request, reply) => {

@@ -1,35 +1,29 @@
+import type { PaymentOption } from "./methods/payment-method";
+import { PAYMENT_OPTIONS } from "./methods/registry";
 import styles from "./PaymentMethodPicker.module.css";
 
-const METHODS = [
-  { id: "CARD", label: "Card" },
-  { id: "UPI", label: "UPI QR" },
-  { id: "QRIS", label: "QRIS QR" },
-] as const;
-
-export type MethodId = (typeof METHODS)[number]["id"];
-
 interface PaymentMethodPickerProps {
-  readonly value: MethodId;
+  readonly value: PaymentOption;
   readonly isDisabled: boolean;
-  readonly onChange: (method: MethodId) => void;
+  readonly onChange: (option: PaymentOption) => void;
 }
 
 export function PaymentMethodPicker({ value, isDisabled, onChange }: PaymentMethodPickerProps) {
   return (
     <fieldset className={styles.picker} disabled={isDisabled}>
       <legend>How would you like to pay?</legend>
-      {METHODS.map(({ id, label }) => (
-        <label key={id}>
+      {PAYMENT_OPTIONS.map((option) => (
+        <label key={option.id}>
           <input
             type="radio"
             name="payment-method"
-            value={id}
-            checked={value === id}
+            value={option.id}
+            checked={value.id === option.id}
             onChange={() => {
-              onChange(id);
+              onChange(option);
             }}
           />
-          {label}
+          {option.label}
         </label>
       ))}
     </fieldset>

@@ -1,19 +1,14 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef } from "react";
-import type { Payment } from "../api/payments";
-import { formatMoney } from "../common/money";
-import { useSecondsLeft } from "../common/use-seconds-left";
+import { formatMoney } from "../../common/money";
+import { useSecondsLeft } from "../../common/use-seconds-left";
+import type { WaitingPanelProps } from "./payment-method";
 import styles from "./QrPanel.module.css";
 
 const CODE_SIZE = 224;
 
-interface QrPanelProps {
-  readonly payment: Payment;
-  readonly clockOffsetMs: number;
-}
-
 /** Waits for the simulated scan. The page keeps reading the payment and moves on by itself. */
-export function QrPanel({ payment, clockOffsetMs }: QrPanelProps) {
+export function QrPanel({ payment, clockOffsetMs }: WaitingPanelProps) {
   const { nextAction } = payment;
   const heading = useRef<HTMLHeadingElement>(null);
   // The button that opened this panel is gone, so focus moves here and screen readers announce it.

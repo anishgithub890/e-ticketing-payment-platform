@@ -23,7 +23,7 @@ const pool = new pg.Pool({
 const handlers = new HandlerRegistry([new CardPaymentHandler(), new QrPaymentHandler()]);
 const payments = new PaymentService(pool, handlers);
 const app = await buildApp({
-  pool, payments, ticketSecretHash: config.ticketSecretHash, confirmsPerMinute: config.confirmsPerMinute,
+  pool, payments, handlers, ticketSecretHash: config.ticketSecretHash, confirmsPerMinute: config.confirmsPerMinute,
   logger: { base: { service: "payment-service" } },
 });
 
