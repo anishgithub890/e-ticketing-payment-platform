@@ -119,11 +119,21 @@ jobs:
     runs-on: ubuntu-24.04
     environment: { name: production, url: "https://${{ vars.DEPLOY_DOMAIN }}" }
     concurrency: { group: deploy }
+    permissions:
+      contents: read
+      # Proves to AWS which job this is, so no AWS key is stored.
+      id-token: write
     env:
       HOST: ${{ vars.DEPLOY_HOST }}
       DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - if: vars.AWS_DEPLOY_ROLE != ''
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with: { role-to-assume: "${{ vars.AWS_DEPLOY_ROLE }}", aws-region: "${{ vars.AWS_REGION }}" }
+      - if: vars.AWS_DEPLOY_ROLE != ''
+        name: Open SSH for this runner
+        run: ./deploy/scripts/ci-ssh-access.sh open "${{ vars.AWS_SSH_GROUP }}"
       - name: Deploy this commit
         env:
           KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
@@ -133,6 +143,9 @@ jobs:
           echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           (umask 077; echo "$SSH_KEY" > ~/.ssh/deploy)
           ssh -i ~/.ssh/deploy -o StrictHostKeyChecking=yes "deploy@$HOST" "$GITHUB_SHA"
+      - if: always() && vars.AWS_DEPLOY_ROLE != ''
+        name: Close SSH
+        run: ./deploy/scripts/ci-ssh-access.sh close "${{ vars.AWS_SSH_GROUP }}"
       - run: ./deploy/scripts/smoke-test.sh "https://$DOMAIN"
 
   # Runs only when SonarQube is configured in the repository settings, see README.

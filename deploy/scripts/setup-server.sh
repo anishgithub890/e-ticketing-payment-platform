@@ -6,6 +6,9 @@ set -euo pipefail
 
 K3S_VERSION="v1.37.4+k3s1"
 REPOSITORY="https://github.com/anishgithub890/e-ticketing-payment-platform.git"
+MINIMUM_CPUS=2
+MINIMUM_MEMORY_MB=3500
+MINIMUM_FREE_DISK_MB=10000
 IMAGE_PREFIX="ghcr.io/anishgithub890/e-ticketing-payment-platform"
 domain="${1:?Give the domain}"
 ci_key="$(cat "${2:?Give the file with the public key of CI}")"
@@ -14,7 +17,14 @@ ci_key="$(cat "${2:?Give the file with the public key of CI}")"
 [[ "$domain" =~ ^[a-z0-9.-]+$ ]] || { echo "This is not a domain name." >&2; exit 1; }
 [[ "$ci_key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+ ]] || { echo "This is not an Ed25519 public key." >&2; exit 1; }
 
+require() { (($2 >= $3)) || { echo "Not enough $1: $2, but $3 is needed." >&2; exit 1; }; }
+require "CPUs" "$(nproc)" "$MINIMUM_CPUS"
+require "memory in MB" "$(free -m | awk '/^Mem:/ { print $2 }')" "$MINIMUM_MEMORY_MB"
+[[ -d /opt/eticket ]] || require "free disk in MB" "$(df -m --output=avail / | tail -1)" "$MINIMUM_FREE_DISK_MB"
+
+export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
+apt-get upgrade -y -qq >/dev/null
 apt-get install -y -qq git curl openssl >/dev/null
 [[ -d /opt/eticket ]] || git clone --quiet "$REPOSITORY" /opt/eticket
 cd /opt/eticket
