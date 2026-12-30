@@ -1,0 +1,15 @@
+.report {
+  margin-top: 28px;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.pagination a {
+  padding-block: 11px;
+  font-weight: 650;
+}

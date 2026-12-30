@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using TicketService.Backoffice;
 using TicketService.Catalog;
 using TicketService.Common;
 using TicketService.Data;
@@ -31,14 +32,19 @@ builder.AddRequiredSettings<CheckoutOptions>(CheckoutOptions.Section, options =>
 builder.AddRequiredSettings<PaymentServiceOptions>(PaymentServiceOptions.Section, options => options.IsComplete(),
     "needs BaseUrl, ClientId and ClientSecret");
 
+builder.AddRequiredSettings<LedgerServiceOptions>(LedgerServiceOptions.Section, options => options.IsComplete(),
+    "needs BaseUrl, ClientId and ClientSecret");
+builder.AddRequiredSettings<BackofficeOptions>(BackofficeOptions.Section, options => options.IsComplete(),
+    $"needs AdminUsername and an AdminPassword of at least {BackofficeOptions.MinimumPasswordLength} characters");
+builder.AddRateLimits();
+
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddHttpClient<IPaymentClient, PaymentClient>((services, http) =>
+builder.Services.AddHttpClient<IPaymentClient, PaymentClient>(UsePaymentService);
+builder.Services.AddHttpClient<PaymentReportClient>(UsePaymentService);
+builder.Services.AddHttpClient<LedgerReportClient>((services, http) =>
 {
-    var options = services.GetRequiredService<IOptions<PaymentServiceOptions>>().Value;
-    http.BaseAddress = options.BaseUrl;
-    http.Timeout = TimeSpan.FromSeconds(3);
-    http.DefaultRequestHeaders.Add(ServiceClientAuth.ClientIdHeader, options.ClientId);
-    http.DefaultRequestHeaders.Add(ServiceClientAuth.ClientSecretHeader, options.ClientSecret);
+    var options = services.GetRequiredService<IOptions<LedgerServiceOptions>>().Value;
+    SetUp(http, options.BaseUrl, options.ClientId, options.ClientSecret);
 });
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -49,9 +55,19 @@ builder.Services.AddScoped<OrderCheckout>();
 builder.Services.AddScoped<OrderExpiry>();
 builder.Services.AddScoped<PaymentEventReceiver>();
 builder.Services.AddHostedService<OrderExpiryWorker>();
+builder.Services.AddScoped<AdminAccount>();
+builder.Services.AddScoped<Reconciliation>();
+builder.Services.AddHostedService<AdminAccountSetup>();
+builder.Services.AddBackofficeSession();
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+{
+    // Otherwise the address of whoever generated the file would be published.
+    document.Servers = [];
+    document.Info.Title = "Ticket Service";
+    return Task.CompletedTask;
+}));
 // Lets the exception handler describe malformed requests in the shared error shape.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -63,6 +79,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseCorrelationId();
 app.UseExceptionHandler(_ => { });
 app.UseStatusCodePages(context => context.HttpContext.Response.WriteAsJsonAsync(
@@ -71,9 +88,27 @@ app.UseStatusCodePages(context => context.HttpContext.Response.WriteAsJsonAsync(
         "The request could not be handled.",
         CorrelationId.Get(context.HttpContext))));
 app.UseServiceClientAuth();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapHealthEndpoints();
 app.MapOpenApi("/openapi/{documentName}.json");
 app.MapCatalogEndpoints();
 app.MapOrderEndpoints();
+app.MapBackofficeEndpoints();
 app.Run();
+
+static void UsePaymentService(IServiceProvider services, HttpClient http)
+{
+    var options = services.GetRequiredService<IOptions<PaymentServiceOptions>>().Value;
+    SetUp(http, options.BaseUrl, options.ClientId, options.ClientSecret);
+}
+
+static void SetUp(HttpClient http, Uri? baseUrl, string clientId, string clientSecret)
+{
+    http.BaseAddress = baseUrl;
+    http.Timeout = TimeSpan.FromSeconds(3);
+    http.DefaultRequestHeaders.Add(ServiceClientAuth.ClientIdHeader, clientId);
+    http.DefaultRequestHeaders.Add(ServiceClientAuth.ClientSecretHeader, clientSecret);
+}

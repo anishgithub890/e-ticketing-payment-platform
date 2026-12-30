@@ -12,7 +12,13 @@ export function Layout() {
       <main className={styles.main}>
         <Outlet />
       </main>
-      <footer className={styles.footer}>Demo shop. Tickets and payments are simulated, and no money is taken.</footer>
+      <footer className={styles.footer}>
+        <p>Demo shop. Tickets and payments are simulated, and no money is taken.</p>
+        <nav aria-label="More">
+          <Link to="/backoffice">Backoffice</Link>
+          <a href="/docs">API documentation</a>
+        </nav>
+      </footer>
     </div>
   );
 }

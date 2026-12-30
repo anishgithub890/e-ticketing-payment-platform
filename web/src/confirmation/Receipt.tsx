@@ -1,6 +1,7 @@
 import type { Payment } from "../api/payments";
 import type { Order } from "../api/tickets";
 import { formatMoney } from "../common/money";
+import { formatTime } from "../common/time";
 import styles from "./Receipt.module.css";
 
 interface ReceiptProps {
@@ -42,10 +43,6 @@ export function Receipt({ order, payment }: ReceiptProps) {
       </dl>
     </article>
   );
-}
-
-function formatTime(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "long" }).format(new Date(iso));
 }
 
 function describeMethod({ method, display }: Payment): string {

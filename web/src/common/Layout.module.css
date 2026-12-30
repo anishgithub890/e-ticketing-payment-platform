@@ -32,8 +32,17 @@
 }
 
 .footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 32px;
   padding-block: 24px;
   background: var(--ink);
   color: white;
   font-size: 0.875rem;
+}
+
+.footer nav {
+  display: flex;
+  gap: 24px;
 }

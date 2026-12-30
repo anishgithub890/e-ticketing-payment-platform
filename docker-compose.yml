@@ -63,6 +63,14 @@ services:
       PaymentService__BaseUrl: http://payment-service:8080
       PaymentService__ClientId: ticket-service
       PaymentService__ClientSecret: ${TICKET_TO_PAYMENT_SECRET:?}
+      LedgerService__BaseUrl: http://ledger-service:8080
+      LedgerService__ClientId: ticket-service
+      LedgerService__ClientSecret: ${TICKET_TO_LEDGER_SECRET:?run ./scripts/setup-env.sh again}
+      Backoffice__AdminUsername: ${BACKOFFICE_USERNAME:?run ./scripts/setup-env.sh again}
+      Backoffice__AdminPassword: ${BACKOFFICE_PASSWORD:?run ./scripts/setup-env.sh again}
+      # Higher than the default, because all local browsers and tests share one address.
+      RateLimits__OrdersPerMinute: 300
+      RateLimits__SignInsPerMinute: 60
       ServiceClients__payment-service: ${PAYMENT_TO_TICKET_SECRET_SHA256:?}
     depends_on:
       ticket-migrate: { condition: service_completed_successfully }
@@ -74,6 +82,7 @@ services:
       DATABASE_URL: postgres://payment_app:${PAYMENT_APP_PASSWORD:?}@postgres:5432/payment_db
       TICKET_SERVICE_URL: http://ticket-service:8080
       TICKET_SERVICE_SECRET: ${PAYMENT_TO_TICKET_SECRET:?run ./scripts/setup-env.sh again}
+      CONFIRMS_PER_MINUTE: 300
       LEDGER_SERVICE_URL: http://ledger-service:8080
       LEDGER_SERVICE_SECRET: ${PAYMENT_TO_LEDGER_SECRET:?run ./scripts/setup-env.sh again}
       TICKET_CLIENT_SECRET_SHA256: ${TICKET_TO_PAYMENT_SECRET_SHA256:?}
@@ -92,7 +101,10 @@ services:
 
   web:
     <<: *service
-    build: web
+    build:
+      context: web
+      # The API descriptions are shown at /docs.
+      additional_contexts: { contracts: ./contracts }
 
   gateway:
     <<: *service

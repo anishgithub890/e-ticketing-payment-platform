@@ -11,6 +11,7 @@ const configSchema = z.object({
   TICKET_SERVICE_SECRET: secret,
   LEDGER_SERVICE_URL: serviceUrl,
   LEDGER_SERVICE_SECRET: secret,
+  CONFIRMS_PER_MINUTE: z.coerce.number().int().min(1).default(30),
   TICKET_CLIENT_SECRET_SHA256: z.string().regex(/^[0-9a-fA-F]{64}$/),
 });
 
@@ -25,6 +26,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   return {
     databaseUrl: settings.DATABASE_URL,
     port: settings.PORT,
+    confirmsPerMinute: settings.CONFIRMS_PER_MINUTE,
     ticketSecretHash: Buffer.from(settings.TICKET_CLIENT_SECRET_SHA256, "hex"),
     receivers: [
       {

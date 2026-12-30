@@ -157,6 +157,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the signed-in administrator. */
+        get: operations["GetSession"];
+        put?: never;
+        /** Signs the administrator in and sets a session cookie for 8 hours. */
+        post: operations["SignIn"];
+        /** Ends the session in this browser. */
+        delete: operations["SignOut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quota, held, sold and available tickets. */
+        get: operations["ListInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transactions from the Payment Service, newest first. */
+        get: operations["ListTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/journal-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journals with their lines from the Ledger Service, newest first. */
+        get: operations["ListJournalEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compares paid orders, transactions and ledger revenue. */
+        get: operations["GetReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -172,6 +259,12 @@ export interface components {
         ApiResponseOfHealthStatus: {
             success: boolean;
             data: null | components["schemas"]["HealthStatus"];
+            error: null | components["schemas"]["ApiError"];
+            meta: null | components["schemas"]["ApiMeta"];
+        };
+        ApiResponseOfIReadOnlyListOfInventoryResponse: {
+            success: boolean;
+            data: null | components["schemas"]["InventoryResponse"][];
             error: null | components["schemas"]["ApiError"];
             meta: null | components["schemas"]["ApiMeta"];
         };
@@ -205,11 +298,75 @@ export interface components {
             error: null | components["schemas"]["ApiError"];
             meta: null | components["schemas"]["ApiMeta"];
         };
+        ApiResponseOfReconciliationResponse: {
+            success: boolean;
+            data: null | components["schemas"]["ReconciliationResponse"];
+            error: null | components["schemas"]["ApiError"];
+            meta: null | components["schemas"]["ApiMeta"];
+        };
+        ApiResponseOfSessionResponse: {
+            success: boolean;
+            data: null | components["schemas"]["SessionResponse"];
+            error: null | components["schemas"]["ApiError"];
+            meta: null | components["schemas"]["ApiMeta"];
+        };
+        ApiResponseOfSignedOutResponse: {
+            success: boolean;
+            data: null | components["schemas"]["SignedOutResponse"];
+            error: null | components["schemas"]["ApiError"];
+            meta: null | components["schemas"]["ApiMeta"];
+        };
+        CountAndTotal: {
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            totalMinor: number;
+        };
         CreateOrderRequest: {
             items: components["schemas"]["OrderItemRequest"][];
         };
         HealthStatus: {
             status: string;
+        };
+        InventoryResponse: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            quota: number;
+            /** Format: int32 */
+            reserved: number;
+            /** Format: int32 */
+            sold: number;
+            /** Format: int32 */
+            available: number;
+        };
+        JournalLineResponse: {
+            accountCode: string;
+            accountName: string;
+            direction: string;
+            /** Format: int64 */
+            amountMinor: number;
+        };
+        JournalResponse: {
+            /** Format: uuid */
+            journalId: string;
+            /** Format: uuid */
+            eventId: string;
+            eventType: string;
+            /** Format: uuid */
+            transactionId: string;
+            transactionNo: string;
+            /** Format: uuid */
+            orderId: string;
+            description: string;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            postedAt: string;
+            lines: components["schemas"]["JournalLineResponse"][];
         };
         OrderItemRequest: {
             code: string;
@@ -245,6 +402,26 @@ export interface components {
             paymentId: null | string;
             checkoutToken: null | string;
         };
+        PagedResponseOfJournalResponse: {
+            success: boolean;
+            data: null | components["schemas"]["JournalResponse"][];
+            error: null | components["schemas"]["ApiError"];
+            meta: null | components["schemas"]["PageMeta"];
+        };
+        PagedResponseOfTransactionResponse: {
+            success: boolean;
+            data: null | components["schemas"]["TransactionResponse"][];
+            error: null | components["schemas"]["ApiError"];
+            meta: null | components["schemas"]["PageMeta"];
+        };
+        PageMeta: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         PaymentEvent: {
             /** Format: uuid */
             eventId: string;
@@ -272,6 +449,29 @@ export interface components {
             orderId: string;
             status: string;
         };
+        ReconciliationResponse: {
+            status: string;
+            /** Format: date-time */
+            cutoff: string;
+            orders: components["schemas"]["CountAndTotal"];
+            transactions: null | components["schemas"]["CountAndTotal"];
+            ledger: null | components["schemas"]["CountAndTotal"];
+            isLedgerBalanced: null | boolean;
+            /** Format: int64 */
+            undeliveredEvents: null | number;
+            /** Format: int64 */
+            oldestUndeliveredSeconds: null | number;
+        };
+        SessionResponse: {
+            username: string;
+        };
+        SignedOutResponse: {
+            signedOut: boolean;
+        };
+        SignInRequest: {
+            username: string;
+            password: string;
+        };
         TicketTypeResponse: {
             code: string;
             name: string;
@@ -282,6 +482,22 @@ export interface components {
             quota: number;
             /** Format: int32 */
             available: number;
+        };
+        TransactionResponse: {
+            /** Format: uuid */
+            transactionId: string;
+            transactionNo: string;
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            orderId: string;
+            paymentReference: string;
+            method: string;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            /** Format: date-time */
+            completedAt: string;
         };
     };
     responses: never;
@@ -365,6 +581,15 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -532,6 +757,300 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    GetSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSessionResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    SignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSessionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    SignOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSignedOutResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    ListInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfInventoryResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    ListTransactions: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResponseOfTransactionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    ListJournalEntries: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResponseOfJournalResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+        };
+    };
+    GetReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfReconciliationResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

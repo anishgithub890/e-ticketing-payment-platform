@@ -12,9 +12,10 @@ public static class OrderEndpoints
     public static void MapOrderEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/orders", CreateAsync)
+            .RequireRateLimiting(RateLimits.Orders)
             .WithName("CreateOrder")
             .WithSummary("Prices the tickets and holds them for 10 minutes. Needs a UUID in Idempotency-Key.")
-            .WithErrors(400, 409, 422, 503);
+            .WithErrors(400, 409, 422, 429, 503);
         app.MapGet("/api/orders/{orderId:guid}", GetAsync)
             .WithName("GetOrder")
             .WithSummary("Returns an order. Needs its checkout token as a bearer token.")
@@ -98,12 +99,4 @@ public static class OrderEndpoints
             time.GetUtcNow(),
             order.PaymentId,
             token);
-
-    private static void WithErrors(this RouteHandlerBuilder route, params int[] statuses)
-    {
-        foreach (var status in statuses)
-        {
-            route.Produces<ApiResponse<object>>(status);
-        }
-    }
 }

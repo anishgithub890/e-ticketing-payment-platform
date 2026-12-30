@@ -49,7 +49,7 @@ public sealed class TestDatabase : IAsyncLifetime
     public ValueTask DisposeAsync() => _container.DisposeAsync();
 
     public Task ResetAsync() => ExecuteAsync(
-        "ticket_owner", "TRUNCATE order_items, orders; UPDATE ticket_inventory SET quota = 100, reserved = 0, sold = 0");
+        "ticket_owner", "TRUNCATE order_items, orders, admin_users; UPDATE ticket_inventory SET quota = 100, reserved = 0, sold = 0");
 
     public Task ExecuteAsOwnerAsync(string sql) => ExecuteAsync("ticket_owner", sql);
 

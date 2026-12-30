@@ -30,17 +30,18 @@ const confirmBody = z.strictObject({
 
 const security = [{ checkoutToken: [] }];
 
-export function registerPublicRoutes(app: FastifyInstance, payments: PaymentService): void {
+export function registerPublicRoutes(app: FastifyInstance, payments: PaymentService, confirmsPerMinute: number): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
 
   routes.post("/api/payments/:id/confirm", {
+    config: { rateLimit: { max: confirmsPerMinute, timeWindow: "1 minute" } },
     schema: {
       summary: "Pay by card or QR",
       security,
       params: idParams,
       headers: z.object({ "idempotency-key": z.guid() }),
       body: confirmBody,
-      response: { 200: successSchema(paymentSchema), ...errors(400, 401, 404, 409, 422, 503) },
+      response: { 200: successSchema(paymentSchema), ...errors(400, 401, 404, 409, 422, 429, 503) },
     },
   }, async (request, reply) => {
     void reply.header("cache-control", "no-store");

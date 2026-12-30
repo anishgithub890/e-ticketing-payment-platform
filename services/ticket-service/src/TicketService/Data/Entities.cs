@@ -42,6 +42,14 @@ public sealed class Order
     public List<OrderItem> Items { get; init; } = [];
 }
 
+public sealed class AdminUser
+{
+    public required Guid Id { get; init; }
+    public required string Username { get; init; }
+    public required string PasswordHash { get; init; }
+    public required DateTimeOffset CreatedAt { get; init; }
+}
+
 public sealed class OrderItem
 {
     public required Guid OrderId { get; init; }

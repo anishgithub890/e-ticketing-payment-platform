@@ -1,8 +1,9 @@
 namespace TicketService.Common;
 
 /// <summary>A failure the caller should see, with a stable code and a safe message.</summary>
-public sealed class ApiException(int status, string code, string message, IReadOnlyList<string>? details = null)
-    : Exception(message)
+public sealed class ApiException(int status, string code, string message, IReadOnlyList<string>? details = null,
+    Exception? inner = null)
+    : Exception(message, inner)
 {
     public int Status { get; } = status;
 

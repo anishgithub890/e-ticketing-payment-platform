@@ -1,0 +1,32 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+  color: white;
+}
+
+.bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.bar nav a {
+  padding-block: 11px;
+  border-bottom: 3px solid transparent;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.bar nav a[aria-current="page"] {
+  border-color: white;
+}
+
+.bar p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}

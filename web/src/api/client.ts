@@ -27,21 +27,38 @@ export function hasCode(error: unknown, ...codes: readonly string[]): boolean {
 interface Envelope {
   readonly success: boolean;
   readonly data: unknown;
+  readonly meta?: unknown;
   readonly error: { readonly code: string; readonly message: string; readonly details?: readonly string[] } | null;
 }
 
 interface RequestOptions {
-  readonly method?: "GET" | "POST";
+  readonly method?: "GET" | "POST" | "DELETE";
   readonly token?: string;
   readonly idempotencyKey?: string;
   readonly body?: unknown;
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await requestEnvelope(path, options)).data as T;
+}
+
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly total: number;
+  readonly page: number;
+  readonly limit: number;
+}
+
+export async function requestPage<T>(path: string): Promise<Page<T>> {
+  const { data, meta } = await requestEnvelope(path, {});
+  return { ...(meta as Omit<Page<T>, "items">), items: data as readonly T[] };
+}
+
+async function requestEnvelope(path: string, options: RequestOptions): Promise<Envelope> {
   const response = await send(path, options);
   const envelope = await readEnvelope(response);
   if (response.ok && envelope?.success && envelope.data !== null) {
-    return envelope.data as T;
+    return envelope;
   }
   if (envelope?.error) {
     const { code, message, details } = envelope.error;

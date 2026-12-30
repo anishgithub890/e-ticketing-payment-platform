@@ -185,6 +185,28 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: false;
+                            /** @enum {string|null} */
+                            data: null;
+                            error: {
+                                code: string;
+                                message: string;
+                                details: string[];
+                            };
+                            meta: {
+                                correlationId: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
                 503: {
                     headers: {
                         [name: string]: unknown;

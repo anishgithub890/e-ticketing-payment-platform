@@ -48,6 +48,13 @@ check "/api reaches the Ticket Service" bash -c "curl -s '$base_url/api/ticket-t
 check "/api/payments reaches the Payment Service" bash -c "curl -s '$base_url/api/payments/00000000-0000-4000-8000-000000000000' | grep -q CHECKOUT_TOKEN_REQUIRED"
 check "/internal is not routed to a service" bash -c "curl -s '$base_url/internal/events' | grep -q '<div id=\"root\">'"
 
+check "/docs shows the API documentation" bash -c "curl -s '$base_url/docs' | grep -q 'API documentation'"
+check "pages carry a content security policy" bash -c "curl -sI '$base_url/' | grep -qi '^content-security-policy: default-src'"
+check "assets keep that policy too" bash -c "curl -sI '$base_url/assets/missing.js' | grep -qi '^content-security-policy: default-src'"
+for report in session inventory transactions journal-entries reconciliation; do
+  check "backoffice $report needs a session" status_is 401 "$base_url/api/backoffice/$report"
+done
+
 for own in ticket payment ledger; do
   upper="$(echo "$own" | tr '[:lower:]' '[:upper:]')"
   for role in owner app; do

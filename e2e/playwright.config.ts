@@ -1,4 +1,11 @@
+import { existsSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
+
+// The backoffice sign-in is in the same file that configures the stack.
+const ENV_FILE = "../.env";
+if (existsSync(ENV_FILE)) {
+  process.loadEnvFile(ENV_FILE);
+}
 
 const isCi = Boolean(process.env.CI);
 

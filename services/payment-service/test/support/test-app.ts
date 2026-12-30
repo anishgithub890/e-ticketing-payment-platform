@@ -48,13 +48,13 @@ export class TestApp {
 
   fastify!: FastifyInstance;
 
-  static async start(extraHandlers: readonly PaymentMethodHandler[] = [], url = inject("appUrl")): Promise<TestApp> {
+  static async start(extraHandlers: readonly PaymentMethodHandler[] = [], url = inject("appUrl"), confirmsPerMinute = 10_000): Promise<TestApp> {
     const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 3000 });
     pool.on("error", () => undefined);
     const handlers = new HandlerRegistry([new CardPaymentHandler(), new QrPaymentHandler(), ...extraHandlers]);
     const payments = new PaymentService(pool, handlers);
     const app = new TestApp(pool, payments, (logs) => buildApp({
-      pool, payments, ticketSecretHash: sha256(TICKET_SECRET),
+      pool, payments, ticketSecretHash: sha256(TICKET_SECRET), confirmsPerMinute,
       logger: { level: "trace", stream: { write: (line: string) => void logs.push(line) } },
     }));
     app.fastify = await app.create(app.logs);

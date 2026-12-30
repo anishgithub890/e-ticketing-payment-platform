@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using TicketService.Backoffice;
 using TicketService.Common;
 using TicketService.Orders;
 using TicketService.Payments;
@@ -96,6 +97,8 @@ public sealed class TestApp : IAsyncDisposable
 {
     public const string FirstKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     public const string SecondKey = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    public const string AdminName = "admin";
+    public const string AdminPassword = "admin-test-password";
     public const string PaymentClientSecret = "payment-service-test-secret";
 
     private readonly WebApplicationFactory<Program> _factory;
@@ -118,6 +121,9 @@ public sealed class TestApp : IAsyncDisposable
                     service.ServiceType == typeof(IHostedService)
                     && service.ImplementationType == typeof(OrderExpiryWorker));
                 services.Remove(worker);
+                services.Remove(services.Single(service => service.ImplementationType == typeof(AdminAccountSetup)));
+                services.AddHttpClient<PaymentReportClient>().ConfigurePrimaryHttpMessageHandler(() => Reports);
+                services.AddHttpClient<LedgerReportClient>().ConfigurePrimaryHttpMessageHandler(() => Reports);
             });
         });
         Client = _factory.CreateClient();
@@ -127,7 +133,11 @@ public sealed class TestApp : IAsyncDisposable
 
     public FakePaymentService Payments { get; } = new();
 
+    public FakeReports Reports { get; } = new();
+
     public HttpClient Client { get; }
+
+    public IServiceProvider Services => _factory.Services;
 
     public static Dictionary<string, string> DefaultSettings(string connectionString) => new()
     {
@@ -137,6 +147,14 @@ public sealed class TestApp : IAsyncDisposable
         ["PaymentService:BaseUrl"] = "http://payment.invalid",
         ["PaymentService:ClientId"] = "ticket-service",
         ["PaymentService:ClientSecret"] = "ticket-service-test-secret",
+        ["LedgerService:BaseUrl"] = "http://ledger.invalid",
+        ["LedgerService:ClientId"] = "ticket-service",
+        ["LedgerService:ClientSecret"] = "ticket-service-test-secret",
+        ["Backoffice:AdminUsername"] = AdminName,
+        ["Backoffice:AdminPassword"] = AdminPassword,
+        // The limits have their own tests. Other tests send many requests from one address.
+        ["RateLimits:OrdersPerMinute"] = "10000",
+        ["RateLimits:SignInsPerMinute"] = "10000",
         ["ServiceClients:payment-service"] = Convert.ToHexString(CheckoutTokens.Hash(PaymentClientSecret)),
     };
 
@@ -178,6 +196,16 @@ public sealed class TestApp : IAsyncDisposable
 
         return Client.SendAsync(request);
     }
+
+    public async Task SetUpAdminAsync(string username = AdminName, string password = AdminPassword)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<AdminAccount>().ApplyAsync(
+            new BackofficeOptions { AdminUsername = username, AdminPassword = password }, default);
+    }
+
+    public Task<HttpResponseMessage> SignInAsync(string username = AdminName, string password = AdminPassword) =>
+        Client.PostAsJsonAsync("/api/backoffice/session", new { username, password });
 
     public async Task<int> RunExpiryAsync()
     {

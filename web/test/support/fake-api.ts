@@ -34,6 +34,9 @@ export function fakeApi(handlers: Readonly<Record<string, Handler>>): Call[] {
 export const ok = (data: unknown, status = 200): Response =>
   Response.json({ success: true, data, error: null, meta: null }, { status });
 
+export const page = (data: readonly unknown[], meta: { total: number; page: number; limit: number }): Response =>
+  Response.json({ success: true, data, error: null, meta });
+
 export const refused = (status: number, code: string, message = code, details: string[] = []): Response =>
   Response.json({ success: false, data: null, error: { code, message, details }, meta: null }, { status });
 

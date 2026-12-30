@@ -57,6 +57,9 @@ public sealed class HealthEndpointsTests(TestDatabase database)
     [InlineData("Checkout:Keys:k1", "too-short")]
     [InlineData("PaymentService:ClientSecret", "")]
     [InlineData("ServiceClients:payment-service", "not-a-hash")]
+    [InlineData("LedgerService:ClientSecret", "")]
+    [InlineData("Backoffice:AdminPassword", "too-short")]
+    [InlineData("RateLimits:OrdersPerMinute", "0")]
     public void Startup_fails_when_a_setting_is_missing_or_unsafe(string setting, string value)
     {
         var exception = Record.Exception(() =>
