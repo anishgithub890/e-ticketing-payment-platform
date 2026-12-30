@@ -4,6 +4,14 @@
 
 A solution to the *Full-Stack Engineer Code Challenge*: customers buy event tickets, pay by simulated card or QR code, and every payment is recorded in a double-entry ledger.
 
+| | |
+|---|---|
+| **Frontend** | [![React 19](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)](web) [![TypeScript 6.0](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](web) |
+| **Ticket Service** | [![C# 14](https://img.shields.io/badge/C%23-14-512BD4?style=flat-square)](services/ticket-service) [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)](services/ticket-service) |
+| **Payment Service** | [![Node.js 24](https://img.shields.io/badge/Node.js-24-417E38?style=flat-square&logo=nodedotjs&logoColor=white)](services/payment-service) [![TypeScript 6.0](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](services/payment-service) [![Fastify 5](https://img.shields.io/badge/Fastify-5-202020?style=flat-square&logo=fastify&logoColor=white)](services/payment-service) |
+| **Ledger Service** | [![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)](services/ledger-service) [![FastAPI 0.170](https://img.shields.io/badge/FastAPI-0.170-00796B?style=flat-square&logo=fastapi&logoColor=white)](services/ledger-service) |
+| **Data and delivery** | [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)](#5-database-design) [![Docker Compose](https://img.shields.io/badge/Docker-Compose-1D63ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Kubernetes on k3s](https://img.shields.io/badge/Kubernetes-k3s-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](deploy) [![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI/CD-2088FF?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml) |
+
 > **Live demo:** not online yet. The deployment is built and tested on a temporary Kubernetes cluster in CI, but no public server is connected. The address will be added here once it has been verified.
 
 **Topics the challenge requires**
@@ -38,16 +46,20 @@ One addition to the challenge: each purchased ticket becomes an **admission tick
 
 ## 2. Technology stack
 
-| Area | Technology | Folder |
+| Component | Language and runtime | Framework and main libraries | Tests | Folder |
+|---|---|---|---|---|
+| **Web** | TypeScript 6.0 | React 19, Vite 8, TanStack Query 5, CSS Modules, jsPDF. Served by nginx | Vitest, Testing Library | [`web`](web) |
+| **Ticket Service** | C# 14, .NET 10 | ASP.NET Core minimal APIs, EF Core 10 with Npgsql | xUnit, Testcontainers | [`services/ticket-service`](services/ticket-service) |
+| **Payment Service** | TypeScript 6.0, Node.js 24 | Fastify 5, Zod 4, node-postgres | Vitest, Testcontainers | [`services/payment-service`](services/payment-service) |
+| **Ledger Service** | Python 3.13 | FastAPI 0.170, Pydantic 2, psycopg 3 | pytest, Testcontainers | [`services/ledger-service`](services/ledger-service) |
+
+| Shared part | Technology | Where |
 |---|---|---|
-| Web | React 19, TypeScript, Vite, TanStack Query, CSS Modules | [`web`](web) |
-| Ticket Service | C#, .NET 10, EF Core | [`services/ticket-service`](services/ticket-service) |
-| Payment Service | Node.js 24, TypeScript, Fastify | [`services/payment-service`](services/payment-service) |
-| Ledger Service | Python 3.13, FastAPI | [`services/ledger-service`](services/ledger-service) |
-| Database | PostgreSQL 18, dbmate migrations in SQL | `services/*/db/migrations` |
-| Tests | xUnit, Vitest, pytest, Testcontainers, Playwright | next to each part, and [`e2e`](e2e) |
-| Containers | Docker, Docker Compose | [`docker-compose.yml`](docker-compose.yml) |
-| CI/CD and deployment | GitHub Actions, GitHub Container Registry, k3s, Traefik | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`deploy`](deploy) |
+| **Database** | PostgreSQL 18, one database per service, SQL migrations with dbmate | `services/*/db/migrations` |
+| **Browser tests** | Playwright, axe for accessibility | [`e2e`](e2e) |
+| **Local environment** | Docker Compose, nginx as gateway | [`docker-compose.yml`](docker-compose.yml) |
+| **CI/CD** | GitHub Actions, GitHub Container Registry | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **Deployment** | Kubernetes (k3s 1.37), Traefik, Let's Encrypt. AWS EC2 is the planned server, not in use yet | [`deploy`](deploy) |
 
 ## 3. System architecture
 
