@@ -4,16 +4,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${SONAR_TOKEN:?}" "${SONAR_HOST_URL:?}" "${SONAR_PROJECT_KEY:?}"
-solution=services/ticket-service
+root="$PWD"
+solution="$root/services/ticket-service"
 
 dotnet tool install dotnet-sonarscanner --version 12.2.0 --tool-path .sonar-tools >/dev/null
-scanner=.sonar-tools/dotnet-sonarscanner
+scanner="$root/.sonar-tools/dotnet-sonarscanner"
 begin=(
   "/k:$SONAR_PROJECT_KEY"
   "/d:sonar.token=$SONAR_TOKEN"
   "/d:sonar.host.url=$SONAR_HOST_URL"
-  "/d:sonar.projectBaseDir=$PWD"
-  "/d:sonar.exclusions=**/node_modules/**,**/dist/**,**/coverage/**,**/generated/**,**/.venv/**,.sonar-tools/**,contracts/**"
+  "/d:sonar.projectBaseDir=$root"
+  "/d:sonar.exclusions=**/node_modules/**,**/dist/**,**/coverage/**,**/generated/**,**/.venv/**,.sonar-tools/**,contracts/**,**/*.dockerignore"
   "/d:sonar.test.inclusions=**/test/**,**/tests/**,e2e/**"
   "/d:sonar.coverage.exclusions=**/test/**,**/tests/**,e2e/**,scripts/**,web/src/docs/**,**/main.ts,**/main.tsx,**/*.config.ts"
   "/d:sonar.python.version=3.13"
@@ -23,11 +24,10 @@ begin=(
 )
 [[ -z "${SONAR_ORGANIZATION:-}" ]] || begin+=("/o:$SONAR_ORGANIZATION")
 
+# The scanner finds the build only when all steps start in the same folder.
+cd "$solution"
 "$scanner" begin "${begin[@]}"
-(
-  cd "$solution"
-  dotnet build -c Release --no-incremental
-  dotnet test --no-build -c Release --coverage --coverage-output-format xml \
-    --coverage-output sonar.xml --results-directory TestResults
-)
+dotnet build -c Release --no-incremental
+dotnet test --no-build -c Release --coverage --coverage-output-format xml \
+  --coverage-output sonar.xml --results-directory TestResults
 "$scanner" end "/d:sonar.token=$SONAR_TOKEN"

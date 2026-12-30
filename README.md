@@ -100,8 +100,7 @@ You need one x86 Ubuntu server with at least 4 GB of memory, ports 22, 80 and 44
    | Variable | `DEPLOY_DOMAIN` | The domain name |
    | Variable | `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan -t ed25519 <server>`, compared with the key shown on the server |
 
-4. Make the five images public on the packages page of the repository, so that the server can download them.
-5. Push to `main`, or run the CI workflow again.
+4. Push to `main`, or run the CI workflow again.
 
 A deployment runs the database migrations first. If they fail, or a new version does not become ready, the previous version keeps running. To roll back, run CI again for an earlier commit. Traefik gets and renews the HTTPS certificate from Let's Encrypt.
 

@@ -17,8 +17,10 @@ def create_app(database: Database, clients: ClientHashes) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         database.open()
-        yield
-        database.close()
+        try:
+            yield
+        finally:
+            database.close()
 
     app = FastAPI(
         title="Ledger Service",
