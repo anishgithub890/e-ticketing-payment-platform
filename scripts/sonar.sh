@@ -4,6 +4,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${SONAR_TOKEN:?}" "${SONAR_HOST_URL:?}" "${SONAR_PROJECT_KEY:?}"
+
+# The scanner only says that authentication failed. This tells a wrong token from other problems.
+answer="$(curl --silent --show-error --max-time 20 --retry 3 --header @- \
+  "$SONAR_HOST_URL/api/authentication/validate" <<<"Authorization: Bearer $SONAR_TOKEN")"
+if [[ "$answer" != *'"valid":true'* ]]; then
+  echo "SonarQube does not accept SONAR_TOKEN. Create a new token in SonarQube and save it again." >&2
+  [[ "$SONAR_TOKEN" =~ ^[A-Za-z0-9_]+$ ]] || echo "The saved value contains spaces or other characters that no token has." >&2
+  exit 1
+fi
+
 root="$PWD"
 solution="$root/services/ticket-service"
 
