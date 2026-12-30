@@ -1,0 +1,92 @@
+name: eticket
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-migrate: &migrate
+  image: ghcr.io/amacneil/dbmate:2.39.0
+  command: ["--wait", "--wait-timeout", "15s", "--no-dump-schema", "migrate"]
+  restart: "no"
+  depends_on:
+    postgres: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/setup-env.sh first}
+      TICKET_OWNER_PASSWORD: ${TICKET_OWNER_PASSWORD:?}
+      TICKET_APP_PASSWORD: ${TICKET_APP_PASSWORD:?}
+      PAYMENT_OWNER_PASSWORD: ${PAYMENT_OWNER_PASSWORD:?}
+      PAYMENT_APP_PASSWORD: ${PAYMENT_APP_PASSWORD:?}
+      LEDGER_OWNER_PASSWORD: ${LEDGER_OWNER_PASSWORD:?}
+      LEDGER_APP_PASSWORD: ${LEDGER_APP_PASSWORD:?}
+    volumes:
+      # PostgreSQL 18 images keep data in a version folder below this path, not in /data.
+      - postgres-data:/var/lib/postgresql
+      - ./deploy/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # TCP on purpose: during first-time setup the server listens only on its socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  ticket-migrate:
+    <<: *migrate
+    environment:
+      DATABASE_URL: postgres://ticket_owner:${TICKET_OWNER_PASSWORD:?}@postgres:5432/ticket_db?sslmode=disable
+    volumes: ["./services/ticket-service/db:/db:ro"]
+
+  payment-migrate:
+    <<: *migrate
+    environment:
+      DATABASE_URL: postgres://payment_owner:${PAYMENT_OWNER_PASSWORD:?}@postgres:5432/payment_db?sslmode=disable
+    volumes: ["./services/payment-service/db:/db:ro"]
+
+  ledger-migrate:
+    <<: *migrate
+    environment:
+      DATABASE_URL: postgres://ledger_owner:${LEDGER_OWNER_PASSWORD:?}@postgres:5432/ledger_db?sslmode=disable
+    volumes: ["./services/ledger-service/db:/db:ro"]
+
+  ticket-service:
+    <<: *service
+    build: services/ticket-service
+    environment:
+      ConnectionStrings__TicketDb: Host=postgres;Database=ticket_db;Username=ticket_app;Password=${TICKET_APP_PASSWORD:?};Maximum Pool Size=10;Timeout=3;Command Timeout=5;Gss Encryption Mode=Disable
+    depends_on:
+      ticket-migrate: { condition: service_completed_successfully }
+
+  payment-service:
+    <<: *service
+    build: services/payment-service
+    environment:
+      DATABASE_URL: postgres://payment_app:${PAYMENT_APP_PASSWORD:?}@postgres:5432/payment_db
+    depends_on:
+      payment-migrate: { condition: service_completed_successfully }
+
+  ledger-service:
+    <<: *service
+    build: services/ledger-service
+    environment:
+      DATABASE_URL: postgres://ledger_app:${LEDGER_APP_PASSWORD:?}@postgres:5432/ledger_db
+    depends_on:
+      ledger-migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *service
+    build: web
+
+  gateway:
+    <<: *service
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine
+    ports: ["127.0.0.1:${WEB_PORT:-8088}:8080"]
+    volumes: ["./deploy/local/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [web, ticket-service, payment-service]
+
+volumes:
+  postgres-data:

@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ticket-service:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: services/ticket-service } }
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with: { global-json-file: services/ticket-service/global.json }
+      - run: dotnet restore --locked-mode
+      - run: dotnet format --no-restore --verify-no-changes
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release --coverage --coverage-output-format cobertura --results-directory TestResults
+      - uses: actions/upload-artifact@v7.0.2
+        with: { name: coverage-ticket-service, path: services/ticket-service/TestResults/**/*.cobertura.xml }
+
+  node:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: payment-service, path: services/payment-service }
+          - { name: web, path: web }
+    defaults: { run: { working-directory: "${{ matrix.path }}" } }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: ${{ matrix.path }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - uses: actions/upload-artifact@v7.0.2
+        with: { name: "coverage-${{ matrix.name }}", path: "${{ matrix.path }}/coverage/lcov.info" }
+
+  ledger-service:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: services/ledger-service } }
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: { version: 0.13.0 }
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy app tests
+      - run: uv run pytest
+      - uses: actions/upload-artifact@v7.0.2
+        with: { name: coverage-ledger-service, path: services/ledger-service/coverage.xml }
+
+  secret-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  images-and-stack:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: ./scripts/setup-env.sh
+      - run: docker compose build
+      - run: docker compose up -d
+      - run: ./scripts/verify-stack.sh
+      - if: failure()
+        run: docker compose logs --no-color --tail 100
