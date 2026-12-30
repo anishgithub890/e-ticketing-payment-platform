@@ -140,7 +140,7 @@ test("a payment already made in another tab leads to its receipt", async () => {
 
   await payWithTestCard(user);
 
-  await receipt();
+  expect(await receipt()).toBeDefined();
 });
 
 test("shows the QR code, then the receipt by itself", async () => {
@@ -204,7 +204,7 @@ test("when the hold ends after paying in a duplicated tab, the receipt is shown"
   fakeApi({ [ROUTES.order]: endingSoon, [ROUTES.payment]: inTurn(() => ok(payment()), () => ok(paidByCard())) });
   openCheckout();
 
-  await waitFor(receipt, { timeout: 3000 });
+  expect(await waitFor(receipt, { timeout: 3000 })).toBeDefined();
 });
 
 test("when the hold ends without a connection, nothing is claimed until the payment was read", async () => {

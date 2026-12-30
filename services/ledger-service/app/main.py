@@ -18,4 +18,6 @@ app = create_app(
 
 if __name__ == "__main__":
     # log_config=None keeps our JSON logging instead of uvicorn's own format.
-    uvicorn.run(app, host="0.0.0.0", port=8080, log_config=None, access_log=False)  # noqa: S104
+    # In a container the service must listen on all addresses, or no other container reaches it.
+    # Network rules decide who may connect, and the service is never published.
+    uvicorn.run(app, host="0.0.0.0", port=8080, log_config=None, access_log=False)  # noqa: S104  # NOSONAR

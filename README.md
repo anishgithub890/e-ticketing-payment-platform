@@ -375,7 +375,7 @@ flowchart LR
 | Whole system | Docker images, stack checks, browser tests, deployment to a temporary k3s cluster |
 | Publish | The tested images, tagged with the commit, only after everything above has passed |
 | Deploy | Only from `main` and only if `DEPLOY_HOST` is set. Migrations first, then the services, then a check from outside |
-| SonarQube | Optional, if `SONAR_TOKEN`, `SONAR_PROJECT_KEY` and `SONAR_ORGANIZATION` are set |
+| SonarQube | All four parts with their coverage, after the tests on `main`. The job fails if the Quality Gate fails. Runs if `SONAR_TOKEN`, `SONAR_PROJECT_KEY` and `SONAR_ORGANIZATION` are set, and does not block the deployment |
 
 ### Operation
 

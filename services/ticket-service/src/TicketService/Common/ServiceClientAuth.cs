@@ -30,7 +30,7 @@ public static class ServiceClientAuth
             }));
     }
 
-    private static bool IsKnownClient(IReadOnlyDictionary<string, byte[]> secretHashes, IHeaderDictionary headers)
+    private static bool IsKnownClient(Dictionary<string, byte[]> secretHashes, IHeaderDictionary headers)
     {
         var secretHash = SHA256.HashData(Encoding.UTF8.GetBytes(headers[ClientSecretHeader].ToString()));
         return secretHashes.TryGetValue(headers[ClientIdHeader].ToString(), out var expected)

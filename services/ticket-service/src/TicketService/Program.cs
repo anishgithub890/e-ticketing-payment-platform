@@ -102,7 +102,7 @@ app.MapOpenApi("/openapi/{documentName}.json");
 app.MapCatalogEndpoints();
 app.MapOrderEndpoints();
 app.MapBackofficeEndpoints();
-app.Run();
+await app.RunAsync();
 
 static void UsePaymentService(IServiceProvider services, HttpClient http)
 {

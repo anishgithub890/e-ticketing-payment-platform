@@ -25,5 +25,5 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
           resources:
-            requests: { cpu: 50m, memory: 32Mi }
+            requests: { cpu: 50m, memory: 32Mi, ephemeral-storage: 16Mi }
             limits: { memory: 128Mi }

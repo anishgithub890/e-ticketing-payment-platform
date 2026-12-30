@@ -18,6 +18,9 @@ begin=(
   "/d:sonar.test.inclusions=**/test/**,**/tests/**,e2e/**"
   "/d:sonar.coverage.exclusions=**/test/**,**/tests/**,e2e/**,scripts/**,web/src/docs/**,**/main.ts,**/main.tsx,**/*.config.ts"
   "/d:sonar.python.version=3.13"
+  # The last step waits for the result and fails if the Quality Gate fails.
+  "/d:sonar.qualitygate.wait=true"
+  "/d:sonar.qualitygate.timeout=300"
   "/d:sonar.cs.vscoveragexml.reportsPaths=$solution/TestResults/sonar.xml"
   "/d:sonar.javascript.lcov.reportPaths=services/payment-service/coverage/lcov.info,web/coverage/lcov.info"
   "/d:sonar.python.coverage.reportPaths=services/ledger-service/coverage.xml"

@@ -6,7 +6,7 @@ namespace TicketService.Tests.Common;
 
 public sealed class RateLimitTests(TestDatabase database) : DatabaseTest(database)
 {
-    private async Task<HttpResponseMessage> SendAsync(TestApp app, string path, string forwardedFor)
+    private static async Task<HttpResponseMessage> SendAsync(TestApp app, string path, string forwardedFor)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { }) };
         request.Headers.Add("X-Forwarded-For", forwardedFor);
