@@ -72,6 +72,11 @@ services:
     build: services/payment-service
     environment:
       DATABASE_URL: postgres://payment_app:${PAYMENT_APP_PASSWORD:?}@postgres:5432/payment_db
+      TICKET_SERVICE_URL: http://ticket-service:8080
+      TICKET_SERVICE_SECRET: ${PAYMENT_TO_TICKET_SECRET:?run ./scripts/setup-env.sh again}
+      LEDGER_SERVICE_URL: http://ledger-service:8080
+      LEDGER_SERVICE_SECRET: ${PAYMENT_TO_LEDGER_SECRET:?run ./scripts/setup-env.sh again}
+      TICKET_CLIENT_SECRET_SHA256: ${TICKET_TO_PAYMENT_SECRET_SHA256:?}
     depends_on:
       payment-migrate: { condition: service_completed_successfully }
 

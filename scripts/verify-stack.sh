@@ -45,7 +45,7 @@ check "web page is served" status_is 200 "$base_url/"
 check "page addresses inside the app are served" status_is 200 "$base_url/checkout/example"
 check "missing asset returns 404" status_is 404 "$base_url/assets/missing.js"
 check "/api reaches the Ticket Service" bash -c "curl -s '$base_url/api/ticket-types' | grep -q '\"code\":\"VIP\"'"
-check "/api/payments reaches the Payment Service" bash -c "curl -s '$base_url/api/payments/unknown' | grep -q 'Route GET:/api/payments/unknown'"
+check "/api/payments reaches the Payment Service" bash -c "curl -s '$base_url/api/payments/00000000-0000-4000-8000-000000000000' | grep -q CHECKOUT_TOKEN_REQUIRED"
 check "/internal is not routed to a service" bash -c "curl -s '$base_url/internal/events' | grep -q '<div id=\"root\">'"
 
 for own in ticket payment ledger; do

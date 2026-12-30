@@ -2,7 +2,7 @@
 
 Sells three ticket types, simulates card and QR payments, and records every payment in a double-entry ledger.
 
-**Status:** the foundation (Phase 0) and the Ticket Service (Phase 2) are complete. Tickets can be listed, ordered and held, but not paid for yet, because the Payment Service, Ledger Service and web pages have no business features so far. Progress follows the roadmap in the [architecture plan](docs/stage-1-architecture-plan.md#16-phased-implementation-roadmap).
+**Status:** the foundation (Phase 0), Ticket Service (Phase 2) and Payment Service (Phase 3) are complete. Tickets can be ordered and paid for by card or QR through the API. The Ledger Service and web pages have no business features yet. Progress follows the roadmap in the [architecture plan](docs/stage-1-architecture-plan.md#16-phased-implementation-roadmap).
 
 | Part | Stack | Folder |
 |---|---|---|
@@ -38,7 +38,7 @@ This tests health, routing, database isolation and data persistence. It restarts
 | `GET /api/ticket-types` | Prices and available tickets |
 | `POST /api/orders` | Hold tickets for 10 minutes. Needs an `Idempotency-Key` header with a UUID |
 | `GET /api/orders/{orderId}` | Order status. Needs the checkout token |
-| `POST /api/orders/{orderId}/payment` | Start payment. Needs the checkout token. Returns 503 until the Payment Service is built |
+| `POST /api/orders/{orderId}/payment` | Start payment. Needs the checkout token. |
 | `POST /internal/payment-events` | Payment result, for the Payment Service only |
 
 Amounts are in fils, so 10000 is 100.00 AED. The full description is in [contracts/ticket-service.json](contracts/ticket-service.json).
@@ -47,9 +47,34 @@ Amounts are in fils, so 10000 is 100.00 AED. The full description is in [contrac
 curl -s http://localhost:8088/api/orders -H "Content-Type: application/json" -H "Idempotency-Key: $(uuidgen)" -d '{"items":[{"code":"GOLD","quantity":2},{"code":"VIP","quantity":1}]}'
 ```
 
+## Payment Service API
+
+| Request | Purpose |
+|---|---|
+| `POST /api/payments/{paymentId}/confirm` | Pay. Needs the checkout token and an `Idempotency-Key` header with a UUID |
+| `GET /api/payments/{paymentId}` | Payment status. Needs the checkout token |
+| `PUT /internal/payments/by-order/{orderId}`, `POST /internal/payments/{paymentId}/cancel` | Register and cancel, for the Ticket Service only |
+| `GET /internal/transactions`, `GET /internal/summary` | For the backoffice, through the Ticket Service |
+
+The body of `confirm` is one of these:
+
+```json
+{ "method": "CARD", "details": { "number": "4242 4242 4242 4242", "expiryMonth": 12, "expiryYear": 2030 } }
+```
+
+```json
+{ "method": "QR", "details": { "scheme": "UPI" } }
+```
+
+A card succeeds at once. A QR payment succeeds after 8 seconds. Card numbers are checked in memory and never stored or logged. The full description is in [contracts/payment-service.json](contracts/payment-service.json).
+
+Payment results are saved together with the payment and then sent to the other services until they accept them. Events for the Ledger Service wait until that service is built.
+
+**To add a payment method,** write one class that implements `PaymentMethodHandler` and add it to the list in `services/payment-service/src/main.ts`.
+
 ## Run the tests
 
-The Ticket Service tests start their own PostgreSQL container, so Docker must be running.
+The Ticket and Payment Service tests start their own PostgreSQL container, so Docker must be running.
 
 | Part | Command, from its folder |
 |---|---|
