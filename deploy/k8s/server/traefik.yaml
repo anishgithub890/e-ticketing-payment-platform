@@ -1,0 +1,24 @@
+# k3s applies this file itself. It configures the Traefik that comes with k3s.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        # Keeps the visitor's address, which the rate limits count by.
+        externalTrafficPolicy: Local
+    # Only one instance can use the certificate file.
+    updateStrategy:
+      type: Recreate
+      rollingUpdate: null
+    persistence:
+      enabled: true
+      size: 128Mi
+    additionalArguments:
+      - --entrypoints.web.http.redirections.entrypoint.to=:443
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.storage=/data/acme.json

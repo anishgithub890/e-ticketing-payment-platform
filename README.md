@@ -2,7 +2,9 @@
 
 Sells three ticket types, simulates card and QR payments, and records every payment in a double-entry ledger.
 
-**Status:** the foundation (Phase 0), the three services (Phases 2 to 4) and the shop (Phase 5) are complete. Customers can choose tickets, pay by card or QR and get a receipt, and every payment is recorded in the ledger. The backoffice and the public deployment do not exist yet. Progress follows the roadmap in the [architecture plan](docs/stage-1-architecture-plan.md#16-phased-implementation-roadmap).
+[![CI](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml)
+
+Contents: [Architecture](#architecture) · [Run locally](#run-locally) · [Deploy](#deploy) · [API examples](#api-examples) · [Tests](#run-the-tests) · [Environment variables](#environment-variables) · [Assumptions and trade-offs](#assumptions-and-trade-offs)
 
 | Part | Stack | Folder |
 |---|---|---|
@@ -11,6 +13,43 @@ Sells three ticket types, simulates card and QR payments, and records every paym
 | Ledger Service | Python 3.13 / FastAPI | `services/ledger-service` |
 | Web | React / TypeScript | `web` |
 | Browser tests | Playwright | `e2e` |
+| Deployment | Docker, Kubernetes (k3s) | `docker-compose.yml`, `deploy` |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser"] -->|HTTPS| I["Ingress"]
+    I -->|"/"| W["Web<br/>React"]
+    I -->|"/api"| T["Ticket Service<br/>.NET"]
+    I -->|"/api/payments"| P["Payment Service<br/>Node.js"]
+    T -->|"register, cancel, reports"| P
+    P -->|"payment event"| T
+    P -->|"payment event"| L["Ledger Service<br/>Python"]
+    T -->|"reports"| L
+    T --> TD[("ticket_db")]
+    P --> PD[("payment_db")]
+    L --> LD[("ledger_db")]
+```
+
+### Service responsibilities
+
+| Service | Owns | Never does |
+|---|---|---|
+| Ticket | Prices, stock, orders, 10-minute holds, backoffice sign-in and views | Handle card details |
+| Payment | Payments, transactions, delivery of payment events | Change stock or post to the ledger |
+| Ledger | Accounts and balanced journals that cannot be changed | Decide whether a payment is valid |
+
+Each service has its own database and login, and cannot open the others. Services talk over REST, each with its own secret. `/internal` addresses are not routed from outside.
+
+### How a purchase works
+
+1. The Ticket Service sets the price from its own data and holds the tickets in one database statement, so they cannot be oversold.
+2. The browser pays at the Payment Service. A repeated request returns the first result instead of charging again.
+3. The Payment Service saves the transaction and one event for each receiver together, then sends the events until they are accepted (transactional outbox).
+4. The Ticket Service marks the order as paid. The Ledger Service posts one journal. Both ignore an event they already have.
+
+If a service is down, payments continue and the events arrive later. The reasoning behind each decision is in the [architecture plan](docs/stage-1-architecture-plan.md).
 
 ## Run locally
 
@@ -32,6 +71,48 @@ Open <http://localhost:8088>. To check that everything works:
 
 This tests health, routing, database isolation and data persistence. It restarts the local database container once.
 
+To sign in to the backoffice, use `BACKOFFICE_USERNAME` and `BACKOFFICE_PASSWORD` from your `.env` file.
+
+## Deploy
+
+Every push to `main` runs CI: lint, build, tests with coverage, secret scan, the whole stack in Docker, browser tests, and a deployment to a temporary Kubernetes cluster. CI then publishes the tested images to the GitHub Container Registry, tagged with the commit. If a server is configured, it deploys them there.
+
+You need one x86 Ubuntu server with at least 4 GB of memory, ports 22, 80 and 443 open, and a domain name that points to it.
+
+1. Create a key that only CI will use:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C ci -f eticket-ci
+   ```
+
+2. Copy `eticket-ci.pub` and [`deploy/scripts/setup-server.sh`](deploy/scripts/setup-server.sh) to the server and run this there as root. It installs k3s, creates random secrets and allows the CI key to run only the deploy command.
+
+   ```bash
+   bash setup-server.sh tickets.example.com eticket-ci.pub
+   ```
+
+3. In the GitHub repository settings, under "Secrets and variables", add:
+
+   | Kind | Name | Value |
+   |---|---|---|
+   | Secret | `DEPLOY_SSH_KEY` | Content of `eticket-ci` |
+   | Variable | `DEPLOY_HOST` | Address of the server |
+   | Variable | `DEPLOY_DOMAIN` | The domain name |
+   | Variable | `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan -t ed25519 <server>`, compared with the key shown on the server |
+
+4. Make the five images public on the packages page of the repository, so that the server can download them.
+5. Push to `main`, or run the CI workflow again.
+
+A deployment runs the database migrations first. If they fail, or a new version does not become ready, the previous version keeps running. To roll back, run CI again for an earlier commit. Traefik gets and renews the HTTPS certificate from Let's Encrypt.
+
+To test the same deployment files on your computer, start the stack with Docker Compose, run `npm ci` in `e2e`, and then:
+
+```bash
+./scripts/test-kubernetes.sh
+```
+
+**SonarQube (optional):** create a project, turn off its automatic analysis, then add the secret `SONAR_TOKEN` and the variables `SONAR_PROJECT_KEY` and `SONAR_ORGANIZATION`. For your own SonarQube server, also add `SONAR_HOST_URL`.
+
 ## Web pages
 
 | Page | Purpose |
@@ -39,12 +120,19 @@ This tests health, routing, database isolation and data persistence. It restarts
 | `/` | Choose tickets |
 | `/checkout/{orderId}` | Pay by card or QR before the hold ends |
 | `/confirmation/{orderId}` | Receipt with transaction ID, reference and time |
+| `/backoffice` | Ticket availability, and whether orders, payments and ledger agree. Needs sign-in |
+| `/backoffice/transactions`, `/backoffice/ledger` | All transactions and journal entries. Need sign-in |
+| `/docs` | API documentation of all three services (Swagger UI) |
 
-Every page survives a refresh in the same browser tab. Do not enter a real card: the form offers a test card.
+Every shop page survives a refresh in the same browser tab. Do not enter a real card: the form offers a test card.
 
 The API types in `web/src/api/generated` come from `contracts/`. After an API change, run `npm run types` in `web`. For work on the pages, `npm run dev` uses the services of the running stack.
 
-## Ticket Service API
+## API examples
+
+Try the APIs in the browser at <http://localhost:8088/docs>, or follow the examples below. Every answer has the same shape: `{ "success", "data", "error", "meta" }`.
+
+### Ticket Service
 
 | Request | Purpose |
 |---|---|
@@ -53,6 +141,8 @@ The API types in `web/src/api/generated` come from `contracts/`. After an API ch
 | `GET /api/orders/{orderId}` | Order status. Needs the checkout token |
 | `POST /api/orders/{orderId}/payment` | Start payment. Needs the checkout token. |
 | `POST /internal/payment-events` | Payment result, for the Payment Service only |
+| `POST`, `GET`, `DELETE /api/backoffice/session` | Sign in, see who is signed in, sign out |
+| `GET /api/backoffice/inventory`, `/transactions`, `/journal-entries`, `/reconciliation` | Backoffice views. Need a session |
 
 Amounts are in fils, so 10000 is 100.00 AED. The full description is in [contracts/ticket-service.json](contracts/ticket-service.json).
 
@@ -60,7 +150,13 @@ Amounts are in fils, so 10000 is 100.00 AED. The full description is in [contrac
 curl -s http://localhost:8088/api/orders -H "Content-Type: application/json" -H "Idempotency-Key: $(uuidgen)" -d '{"items":[{"code":"GOLD","quantity":2},{"code":"VIP","quantity":1}]}'
 ```
 
-## Payment Service API
+The answer contains `orderId` and `checkoutToken`. Start the payment with them:
+
+```bash
+curl -s -X POST http://localhost:8088/api/orders/$ORDER_ID/payment -H "Authorization: Bearer $CHECKOUT_TOKEN"
+```
+
+### Payment Service
 
 | Request | Purpose |
 |---|---|
@@ -68,6 +164,10 @@ curl -s http://localhost:8088/api/orders -H "Content-Type: application/json" -H 
 | `GET /api/payments/{paymentId}` | Payment status. Needs the checkout token |
 | `PUT /internal/payments/by-order/{orderId}`, `POST /internal/payments/{paymentId}/cancel` | Register and cancel, for the Ticket Service only |
 | `GET /internal/transactions`, `GET /internal/summary` | For the backoffice, through the Ticket Service |
+
+```bash
+curl -s http://localhost:8088/api/payments/$PAYMENT_ID/confirm -H "Authorization: Bearer $CHECKOUT_TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuidgen)" -d '{"method":"QR","details":{"scheme":"QRIS"}}'
+```
 
 The body of `confirm` is one of these:
 
@@ -85,7 +185,7 @@ Payment results are saved together with the payment and then sent to the other s
 
 **To add a payment method,** write one class that implements `PaymentMethodHandler` and add it to the list in `services/payment-service/src/main.ts`.
 
-## Ledger Service API
+### Ledger Service
 
 This service is internal only. The gateway does not expose it.
 
@@ -115,8 +215,44 @@ The service tests start their own PostgreSQL container, so Docker must be runnin
 | Ledger Service | `uv run pytest` |
 | Browser tests | Start the stack, then `npm ci` and `npm test`. Uses your installed Chrome |
 
-The browser tests make about 12 real purchases of demo tickets in the local stack, so they use up stock.
+CI shows the coverage of each service on the summary page of the run and keeps the full reports. CI fails when a service is below 80%.
+
+The browser tests make about 14 real purchases of demo tickets in the local stack, so they use up stock.
 
 ## Environment variables
 
 `.env.example` lists every variable. `setup-env.sh` fills the empty ones with random secrets in `.env`, which Git ignores. After an update, run it again to add new variables. Existing values stay unchanged.
+
+| Variables | Used for |
+|---|---|
+| `WEB_PORT` | Local port of the application |
+| `POSTGRES_PASSWORD` | Creating the databases and logins |
+| `*_OWNER_PASSWORD`, `*_APP_PASSWORD` | Migrations and the running services. The app logins cannot change tables |
+| `CHECKOUT_TOKEN_KEY` | Signing checkout tokens |
+| `*_TO_*_SECRET`, `*_SECRET_SHA256` | Calls between services. The receiver only has the hash |
+| `BACKOFFICE_USERNAME`, `BACKOFFICE_PASSWORD` | Backoffice sign-in, at least 12 characters for the password |
+
+Services refuse to start when a setting is missing. Optional settings limit the requests per minute from one address: `RateLimits__OrdersPerMinute` (30), `RateLimits__SignInsPerMinute` (10) and `CONFIRMS_PER_MINUTE` (30).
+
+## Assumptions and trade-offs
+
+**Assumptions**
+
+- Every valid card succeeds and every QR code is paid after 8 seconds, as the challenge asks. There are no refunds, because it does not ask for them.
+- Customers do not need an account. A token in the browser tab protects each order, so closing the tab loses access to it.
+- An order can have up to 10 tickets of each type and holds them for 10 minutes.
+- There is one administrator, who can only read.
+
+**Trade-offs**
+
+| Decision | Gain | Cost |
+|---|---|---|
+| Three services with separate databases | Clear ownership; one can fail or change without the others | More to run, and totals agree only after a short delay. The backoffice shows whether they do |
+| Outbox in PostgreSQL instead of a message broker | No event is lost, and nothing more to operate | Checks the database twice a second. A broker would suit many more events or receivers |
+| One small k3s server | Real Kubernetes at low cost | If the server fails, the site is down. There are no automatic database backups |
+| Rate limits in the memory of each service | Simple | Would need a shared store with more than one copy of a service |
+| Backoffice sessions kept in memory | No session table | Everyone signs in again after a deployment |
+
+Someone who starts many orders can hold all tickets for 10 minutes. A real shop would add accounts or a bot check.
+
+**Use of AI:** this project was built with Claude Code, which wrote code, tests and documentation under my direction. I chose and approved the architecture.

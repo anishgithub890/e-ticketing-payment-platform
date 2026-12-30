@@ -20,6 +20,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: {
     baseURL: process.env.BASE_URL ?? "http://localhost:8088",
+    // The temporary Kubernetes cluster has no real certificate.
+    ignoreHTTPSErrors: process.env.BASE_URL?.startsWith("https://eticket.localhost") ?? false,
     trace: "retain-on-failure",
     // On a developer's computer the installed Chrome is used, so no browser needs to be downloaded.
     ...(isCi ? {} : { channel: "chrome" }),

@@ -194,17 +194,18 @@ public sealed class BackofficeReportTests(TestDatabase database) : DatabaseTest(
     }
 
     [Theory]
-    [InlineData(2, 200, 2, 200, true, 0, "MATCHED")]
-    [InlineData(2, 200, 1, 100, true, 1, "IN_PROGRESS")]
-    [InlineData(2, 200, 1, 100, true, 0, "MISMATCH")]
-    [InlineData(2, 200, 2, 199, true, 0, "MISMATCH")]
-    [InlineData(1, 100, 1, 100, false, 1, "MISMATCH")]
-    public void Status_depends_on_totals_and_undelivered_events(
-        long transactions, long transactionTotal, long journals, long revenue, bool isBalanced, long undelivered, string expected)
+    [InlineData(2, 200, 2, 200, true, null, "MATCHED")]
+    [InlineData(2, 200, 1, 100, true, 40L, "IN_PROGRESS")]
+    [InlineData(2, 200, 1, 100, true, 301L, "MISMATCH")]
+    [InlineData(2, 200, 1, 100, true, null, "MISMATCH")]
+    [InlineData(2, 200, 2, 199, true, null, "MISMATCH")]
+    [InlineData(1, 100, 1, 100, false, 40L, "MISMATCH")]
+    public void Status_depends_on_totals_and_the_oldest_undelivered_event(
+        long transactions, long transactionTotal, long journals, long revenue, bool isBalanced, long? oldestUndelivered, string expected)
     {
         var status = Reconciliation.StatusOf(
             new CountAndTotal(transactions, transactionTotal), new CountAndTotal(transactions, transactionTotal),
-            new CountAndTotal(journals, revenue), isBalanced, undelivered);
+            new CountAndTotal(journals, revenue), isBalanced, oldestUndelivered);
 
         Assert.Equal(expected, status);
     }

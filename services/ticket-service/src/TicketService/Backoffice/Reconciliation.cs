@@ -26,6 +26,9 @@ public sealed partial class Reconciliation(
 {
     private const string RevenueAccount = "4000";
 
+    // Delivery takes seconds. After this time an event is stuck, for example because it is refused.
+    private const long StuckAfterSeconds = 300;
+
     // Payments still on their way to the other services are not counted as missing.
     private static readonly TimeSpan CutoffDelay = TimeSpan.FromSeconds(30);
 
@@ -43,13 +46,13 @@ public sealed partial class Reconciliation(
             balance.JournalCount,
             balance.Accounts.Where(account => account.Code == RevenueAccount).Sum(account => account.BalanceMinor));
         return new ReconciliationResponse(
-            StatusOf(orders, transactions, revenue, balance?.IsBalanced, summary?.UndeliveredEvents),
+            StatusOf(orders, transactions, revenue, balance?.IsBalanced, summary?.OldestUndeliveredSeconds),
             cutoff, orders, transactions, revenue, balance?.IsBalanced,
             summary?.UndeliveredEvents, summary?.OldestUndeliveredSeconds);
     }
 
     public static string StatusOf(
-        CountAndTotal orders, CountAndTotal? transactions, CountAndTotal? ledger, bool? isBalanced, long? undelivered)
+        CountAndTotal orders, CountAndTotal? transactions, CountAndTotal? ledger, bool? isBalanced, long? oldestUndeliveredSeconds)
     {
         if (transactions is null || ledger is null)
         {
@@ -66,7 +69,7 @@ public sealed partial class Reconciliation(
             return ReconciliationStatus.Matched;
         }
 
-        return undelivered > 0 ? ReconciliationStatus.InProgress : ReconciliationStatus.Mismatch;
+        return oldestUndeliveredSeconds <= StuckAfterSeconds ? ReconciliationStatus.InProgress : ReconciliationStatus.Mismatch;
     }
 
     private async Task<CountAndTotal> PaidOrdersAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)

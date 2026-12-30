@@ -22,7 +22,7 @@ export default async function startDatabase(project: TestProject): Promise<() =>
     .withPassword(PASSWORD)
     .withEnvironment(Object.fromEntries(LOGINS.map((name) => [name, PASSWORD])))
     .withCopyContentToContainer([{
-      content: readFileSync(new URL("deploy/postgres/init.sh", root)),
+      content: readFileSync(new URL("deploy/k8s/database/init.sh", root)),
       target: "/docker-entrypoint-initdb.d/init.sh",
     }])
     .start();

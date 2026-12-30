@@ -45,8 +45,8 @@ public static partial class BackofficeSession
         SignInRequest request, AdminAccount admin, HttpContext context, ILogger<AdminAccount> logger,
         CancellationToken cancellationToken)
     {
-        // Long input would only cost hashing time.
-        var isPlausible = request.Username.Length <= MaxFieldLength && request.Password.Length <= MaxFieldLength
+        // Long input would only cost hashing time. A JSON null also gets past the type.
+        var isPlausible = request is { Username.Length: <= MaxFieldLength, Password.Length: <= MaxFieldLength }
             && !request.Username.Contains('\0', StringComparison.Ordinal);
         var username = isPlausible
             ? await admin.VerifyAsync(request.Username.Trim(), request.Password, cancellationToken)

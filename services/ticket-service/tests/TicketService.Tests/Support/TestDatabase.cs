@@ -29,7 +29,7 @@ public sealed class TestDatabase : IAsyncLifetime
             ["LEDGER_APP_PASSWORD"] = Password,
         })
         .WithResourceMapping(
-            File.ReadAllBytes(Path.Combine(RepositoryRoot, "deploy/postgres/init.sh")),
+            File.ReadAllBytes(Path.Combine(RepositoryRoot, "deploy/k8s/database/init.sh")),
             FilePath.Of("/docker-entrypoint-initdb.d/init.sh"))
         .Build();
 

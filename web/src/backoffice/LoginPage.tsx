@@ -17,6 +17,8 @@ export function LoginPage() {
     // The mutation remembers its input, so it is dropped as soon as the page closes.
     gcTime: 0,
     onSuccess: (session) => {
+      // Reports from an ended session still hold its error, which would lead straight back here.
+      queryClient.removeQueries({ queryKey: ["backoffice"] });
       queryClient.setQueryData(SESSION_KEY, session);
       void navigate("/backoffice", { replace: true });
     },

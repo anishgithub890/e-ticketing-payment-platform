@@ -27,7 +27,7 @@ def database_urls() -> Iterator[dict[str, str]]:
     for name in ("TICKET", "PAYMENT", "LEDGER"):
         container.with_env(f"{name}_OWNER_PASSWORD", PASSWORD)
         container.with_env(f"{name}_APP_PASSWORD", PASSWORD)
-    init_script = str(ROOT / "deploy/postgres/init.sh")
+    init_script = str(ROOT / "deploy/k8s/database/init.sh")
     container.with_volume_mapping(init_script, "/docker-entrypoint-initdb.d/init.sh", "ro")
     with container:
         address = f"{container.get_container_host_ip()}:{container.get_exposed_port(5432)}"

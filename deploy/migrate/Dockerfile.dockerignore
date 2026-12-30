@@ -1,0 +1,3 @@
+*
+!services/*/db/migrations
+!deploy/migrate/migrate.sh

@@ -8,7 +8,7 @@ const CURRENCY = "AED";
 const MESSAGES: Readonly<Record<string, string>> = {
   MATCHED: "Yes. Orders, transactions and ledger match.",
   IN_PROGRESS: "Not yet. Some payments are still being delivered to the other services.",
-  MISMATCH: "No. The totals differ and nothing is on its way, so this needs investigation.",
+  MISMATCH: "No. The totals differ, so this needs investigation.",
   UNAVAILABLE: "Unknown. A service did not answer.",
 };
 

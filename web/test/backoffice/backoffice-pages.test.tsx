@@ -91,6 +91,21 @@ test("a session that ends while a report is open leads to the login page", async
   expect(await screen.findByRole("heading", { name: "Backoffice sign-in" })).toBeDefined();
 });
 
+test("after a session has ended, signing in again opens the reports at once", async () => {
+  const handlers = { [SESSION]: signedIn, [SIGN_IN]: signedIn, [RECONCILIATION]: () => ok(reconciliation()) };
+  fakeApi({ ...handlers, [INVENTORY]: inTurn(inventory, signedOut, inventory) });
+  const { user, queryClient } = renderApp("/backoffice");
+  await screen.findByRole("table", { name: "Tickets by type" });
+
+  void queryClient.invalidateQueries({ queryKey: ["backoffice", "inventory"] });
+  await user.type(await screen.findByLabelText("Username"), "admin");
+  await user.type(screen.getByLabelText("Password"), "a-test-password");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(await screen.findByRole("table", { name: "Tickets by type" })).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "Backoffice sign-in" })).toBeNull();
+});
+
 test("transactions are shown page by page", async () => {
   fakeApi({
     [SESSION]: signedIn,

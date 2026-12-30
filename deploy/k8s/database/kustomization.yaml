@@ -1,0 +1,6 @@
+# Applied first. The migration job and the services need the database.
+namespace: eticket
+resources: [namespace.yaml, postgres.yaml, network.yaml]
+configMapGenerator:
+  - name: postgres-init
+    files: [init.sh]

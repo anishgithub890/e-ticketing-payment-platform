@@ -69,12 +69,13 @@ public sealed class SessionTests(TestDatabase database) : DatabaseTest(database)
     [InlineData("admin", "wrong-password")]
     [InlineData("nobody", TestApp.AdminPassword)]
     [InlineData("", "")]
+    [InlineData(null, null)]
     [InlineData("admin\0", TestApp.AdminPassword)]
-    public async Task Wrong_names_and_passwords_get_the_same_answer(string username, string password)
+    public async Task Wrong_names_and_passwords_get_the_same_answer(string? username, string? password)
     {
         await App.SetUpAdminAsync();
 
-        var response = await App.SignInAsync(username, password);
+        var response = await App.SignInAsync(username!, password!);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("SIGN_IN_FAILED", await TestApp.ErrorCodeAsync(response));

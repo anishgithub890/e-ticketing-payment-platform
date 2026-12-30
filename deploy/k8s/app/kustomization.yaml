@@ -1,0 +1,3 @@
+# Applied after the migrations succeeded. The deploy script fills in IMAGE_PREFIX, RELEASE and DOMAIN.
+namespace: eticket
+resources: [ticket-service.yaml, payment-service.yaml, ledger-service.yaml, web.yaml, ingress.yaml]

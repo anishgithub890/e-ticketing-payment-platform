@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eticket
+  labels:
+    # Kubernetes refuses any container here that could become root.
+    pod-security.kubernetes.io/enforce: restricted
