@@ -1,0 +1,34 @@
+.stepper {
+  display: grid;
+  grid-template-columns: 48px 44px 48px;
+  align-items: center;
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+}
+
+.stepper button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.stepper button:hover:not([aria-disabled="true"]) {
+  background: #f3eeec;
+}
+
+.stepper button[aria-disabled="true"] {
+  background: transparent;
+  color: #a5948f;
+  cursor: not-allowed;
+}
+
+.stepper output {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  text-align: center;
+}

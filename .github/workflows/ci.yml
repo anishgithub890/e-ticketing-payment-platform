@@ -47,6 +47,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - if: matrix.name == 'web'
+        name: API types match the contracts
+        run: npm run types && git diff --exit-code src/api/generated
       - run: npm run build
       - run: npm test
       - uses: actions/upload-artifact@v7.0.2
@@ -82,5 +85,9 @@ jobs:
       - run: docker compose build
       - run: docker compose up -d
       - run: ./scripts/verify-stack.sh
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 24.24.0, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - run: npm ci && npm run typecheck && npx playwright install --with-deps chromium && npm test
+        working-directory: e2e
       - if: failure()
         run: docker compose logs --no-color --tail 100

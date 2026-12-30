@@ -1,0 +1,17 @@
+.hold {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  /* Above both columns, so it stays in view on a phone too. */
+  grid-column: 1 / -1;
+  margin-top: -14px;
+  color: white;
+}
+
+.time {
+  font-size: 1.75rem;
+  font-stretch: 115%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+}

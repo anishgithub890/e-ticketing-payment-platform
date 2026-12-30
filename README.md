@@ -2,7 +2,7 @@
 
 Sells three ticket types, simulates card and QR payments, and records every payment in a double-entry ledger.
 
-**Status:** the foundation (Phase 0), Ticket Service (Phase 2), Payment Service (Phase 3) and Ledger Service (Phase 4) are complete. Tickets can be ordered and paid for by card or QR through the API, and every payment is recorded in the ledger. The web pages have no business features yet. Progress follows the roadmap in the [architecture plan](docs/stage-1-architecture-plan.md#16-phased-implementation-roadmap).
+**Status:** the foundation (Phase 0), the three services (Phases 2 to 4) and the shop (Phase 5) are complete. Customers can choose tickets, pay by card or QR and get a receipt, and every payment is recorded in the ledger. The backoffice and the public deployment do not exist yet. Progress follows the roadmap in the [architecture plan](docs/stage-1-architecture-plan.md#16-phased-implementation-roadmap).
 
 | Part | Stack | Folder |
 |---|---|---|
@@ -10,6 +10,7 @@ Sells three ticket types, simulates card and QR payments, and records every paym
 | Payment Service | Node.js 24 / TypeScript | `services/payment-service` |
 | Ledger Service | Python 3.13 / FastAPI | `services/ledger-service` |
 | Web | React / TypeScript | `web` |
+| Browser tests | Playwright | `e2e` |
 
 ## Run locally
 
@@ -30,6 +31,18 @@ Open <http://localhost:8088>. To check that everything works:
 ```
 
 This tests health, routing, database isolation and data persistence. It restarts the local database container once.
+
+## Web pages
+
+| Page | Purpose |
+|---|---|
+| `/` | Choose tickets |
+| `/checkout/{orderId}` | Pay by card or QR before the hold ends |
+| `/confirmation/{orderId}` | Receipt with transaction ID, reference and time |
+
+Every page survives a refresh in the same browser tab. Do not enter a real card: the form offers a test card.
+
+The API types in `web/src/api/generated` come from `contracts/`. After an API change, run `npm run types` in `web`. For work on the pages, `npm run dev` uses the services of the running stack.
 
 ## Ticket Service API
 
@@ -100,6 +113,9 @@ The service tests start their own PostgreSQL container, so Docker must be runnin
 | Ticket Service | `dotnet test`, or `./scripts/test-ticket-service.sh` from the repository root without a .NET SDK |
 | Payment Service, Web | `npm ci`, then `npm test` |
 | Ledger Service | `uv run pytest` |
+| Browser tests | Start the stack, then `npm ci` and `npm test`. Uses your installed Chrome |
+
+The browser tests make about 12 real purchases of demo tickets in the local stack, so they use up stock.
 
 ## Environment variables
 

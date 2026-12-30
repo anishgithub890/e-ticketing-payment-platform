@@ -1,8 +1,17 @@
-export function App() {
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { ComponentProps } from "react";
+import { RouterProvider } from "react-router/dom";
+import type { createQueryClient } from "./query-client";
+
+interface AppProps {
+  readonly router: ComponentProps<typeof RouterProvider>["router"];
+  readonly queryClient: ReturnType<typeof createQueryClient>;
+}
+
+export function App({ router, queryClient }: AppProps) {
   return (
-    <main>
-      <h1>E-Ticketing</h1>
-      <p>Ticket sales open soon.</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   );
 }

@@ -1,0 +1,23 @@
+.panel {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.panel svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.status {
+  font-weight: 700;
+}
+
+.time {
+  font-size: 1.75rem;
+  font-stretch: 115%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+}

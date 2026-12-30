@@ -3,22 +3,30 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "types": "openapi-typescript ../contracts/ticket-service.json -o src/api/generated/ticket-service.ts && openapi-typescript ../contracts/payment-service.json -o src/api/generated/payment-service.ts"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "6.0.1",
+    "@tanstack/react-query": "5.109.0",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-router": "8.5.5"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
@@ -27,9 +35,15 @@
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "happy-dom": "21.0.4",
+    "openapi-typescript": "7.13.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.79.0",
     "vite": "8.4.6",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

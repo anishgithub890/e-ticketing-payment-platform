@@ -1,0 +1,81 @@
+/* A paper ticket: a coloured face, a perforated line, and a stub with two punched notches. */
+.ticket {
+  --stub: 188px;
+  --notch: 11px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  min-height: 148px;
+  border-radius: 10px;
+  background: var(--paper, var(--premium));
+  color: var(--text, var(--ink));
+  mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, transparent 98%, black) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, transparent 98%, black) bottom / 100% 51%
+      no-repeat;
+}
+
+.gold {
+  --paper: var(--gold);
+}
+
+.premium {
+  --paper: var(--premium);
+}
+
+.vip {
+  --paper: var(--ink);
+  --text: white;
+}
+
+.face {
+  display: grid;
+  align-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.face h2 {
+  font-size: clamp(1.875rem, 5vw, 3rem);
+  font-stretch: 125%;
+  font-weight: 880;
+  line-height: 1;
+}
+
+.price {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.stub {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  margin-block: 16px;
+  border-left: 2px dashed currentcolor;
+}
+
+.stock {
+  font-size: 0.875rem;
+}
+
+@media (max-width: 480px) {
+  .ticket {
+    --stub: 162px;
+    min-height: 132px;
+  }
+
+  .face {
+    padding: 18px 16px;
+  }
+
+  .face h2 {
+    font-size: 1.5rem;
+    font-stretch: 105%;
+  }
+
+  .price {
+    font-size: 1.0625rem;
+  }
+}

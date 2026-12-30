@@ -1,0 +1,22 @@
+.lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li,
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  padding-top: 14px;
+  border-top: 2px dashed var(--line);
+  font-size: 1.25rem;
+  font-weight: 750;
+}

@@ -1,0 +1,70 @@
+/* One large ticket. The stub holds what the customer may need to quote later. */
+.receipt {
+  --stub: 46%;
+  --notch: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  margin-block: 28px 24px;
+  border-radius: 12px;
+  background: var(--gold);
+  mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, transparent 98%, black) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, transparent 98%, black) bottom / 100% 51%
+      no-repeat;
+}
+
+.face {
+  display: grid;
+  align-content: space-between;
+  gap: 24px;
+  padding: clamp(20px, 4vw, 40px);
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-stretch: 120%;
+  font-weight: 850;
+  line-height: 1.1;
+  list-style: none;
+}
+
+.total {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.stub {
+  display: grid;
+  gap: 18px;
+  align-content: center;
+  margin: clamp(20px, 3vw, 32px) 0;
+  padding-inline: clamp(20px, 3vw, 36px);
+  border-left: 2px dashed var(--ink);
+}
+
+.stub dt {
+  font-size: 0.875rem;
+}
+
+.stub dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .receipt {
+    grid-template-columns: minmax(0, 1fr);
+    mask: none;
+  }
+
+  .stub {
+    margin: 0 20px;
+    padding: 20px 0 24px;
+    border-top: 2px dashed var(--ink);
+    border-left: 0;
+  }
+}

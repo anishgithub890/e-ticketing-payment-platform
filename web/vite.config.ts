@@ -3,12 +3,15 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  // "npm run dev" uses the services of the running local stack.
+  server: { proxy: { "/api": "http://localhost:8088" } },
   test: {
     environment: "happy-dom",
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["test/**/*.test.{ts,tsx}"],
+    setupFiles: ["test/setup.ts"],
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/main.tsx", "src/**/*.test.{ts,tsx}"],
+      exclude: ["src/main.tsx", "src/api/generated/**"],
       reporter: ["text-summary", "lcov"],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
