@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { hasCode } from "../../api/client";
 import { getOrderTickets } from "../../api/tickets";
 import { cx } from "../../common/cx";
 import { Loading } from "../../common/Loading";
@@ -9,6 +10,9 @@ import styles from "./IssuedTickets.module.css";
 import { TicketPass } from "./TicketPass";
 
 const POLL_MS = 1000;
+
+/** During an update, the previous version of the service can still answer. It does not know this address yet. */
+const isBeingUpdated = (error: unknown) => hasCode(error, "NOT_FOUND");
 
 interface IssuedTicketsProps {
   readonly orderId: string;
@@ -23,17 +27,19 @@ export function IssuedTickets({ orderId, token, isPaid, transactionNo }: IssuedT
     queryKey: ["order-tickets", orderId],
     queryFn: () => getOrderTickets(orderId, token),
     enabled: isPaid,
-    refetchInterval: ({ state }) => (state.data?.tickets.length === 0 ? POLL_MS : false),
+    refetchInterval: ({ state }) =>
+      state.data?.tickets.length === 0 || isBeingUpdated(state.error) ? POLL_MS : false,
   });
   const passes = tickets.data ? toPasses(tickets.data, transactionNo) : [];
+  const hasFailed = tickets.isError && !isBeingUpdated(tickets.error);
   return (
     <section className={styles.section} aria-labelledby="your-tickets">
       <h2 id="your-tickets">Your tickets</h2>
       {passes.length > 0 && <Passes orderId={orderId} passes={passes} />}
-      {passes.length === 0 && tickets.isError && (
+      {passes.length === 0 && hasFailed && (
         <FailureNotice error={tickets.error} onRetry={() => void tickets.refetch()} />
       )}
-      {passes.length === 0 && !tickets.isError && (
+      {passes.length === 0 && !hasFailed && (
         <>
           <p>Preparing your tickets…</p>
           <Loading label="Preparing your tickets" blocks={[300]} />

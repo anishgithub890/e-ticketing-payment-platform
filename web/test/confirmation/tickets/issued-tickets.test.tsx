@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { saveCheckoutToken } from "../../../src/common/session-store";
 import { downloadTickets } from "../../../src/confirmation/tickets/ticket-pdf";
-import { fakeApi, inTurn, noAnswer, ok, order, ORDER_ID, orderTickets, paidByCard, ROUTES, TOKEN } from "../../support/fake-api";
+import { fakeApi, inTurn, noAnswer, ok, order, ORDER_ID, orderTickets, paidByCard, refused, ROUTES, TOKEN } from "../../support/fake-api";
 import { renderApp } from "../../support/render-app";
 
 vi.mock("../../../src/confirmation/tickets/ticket-pdf", () => ({ downloadTickets: vi.fn() }));
@@ -70,6 +70,22 @@ test("the receipt stays when tickets cannot be loaded, and trying again loads th
 
   expect(await screen.findByRole("article", { name: "Gold, Ticket 1 of 3" })).toBeDefined();
   expect(screen.getByRole("article", { name: "Receipt" })).toBeDefined();
+});
+
+test("keeps waiting while an update runs and the previous version does not know tickets yet", async () => {
+  fakeApi({ ...paid, [ROUTES.orderTickets]: inTurn(() => refused(404, "NOT_FOUND"), () => ok(orderTickets())) });
+  open();
+
+  expect(await screen.findByText("Preparing your tickets…")).toBeDefined();
+  expect(await screen.findByRole("article", { name: "Gold, Ticket 1 of 3" }, { timeout: 4000 })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("does not wait for an order that does not exist", async () => {
+  fakeApi({ ...paid, [ROUTES.orderTickets]: () => refused(404, "ORDER_NOT_FOUND") });
+  open();
+
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeDefined();
 });
 
 test("downloads one ticket or all of them", async () => {
