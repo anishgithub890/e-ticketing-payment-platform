@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace TicketService;
+namespace TicketService.Common;
 
 public sealed record HealthStatus(string Status);
 

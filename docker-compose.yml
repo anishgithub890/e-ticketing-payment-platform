@@ -58,6 +58,12 @@ services:
     build: services/ticket-service
     environment:
       ConnectionStrings__TicketDb: Host=postgres;Database=ticket_db;Username=ticket_app;Password=${TICKET_APP_PASSWORD:?};Maximum Pool Size=10;Timeout=3;Command Timeout=5;Gss Encryption Mode=Disable
+      Checkout__CurrentKeyId: k1
+      Checkout__Keys__k1: ${CHECKOUT_TOKEN_KEY:?run ./scripts/setup-env.sh again}
+      PaymentService__BaseUrl: http://payment-service:8080
+      PaymentService__ClientId: ticket-service
+      PaymentService__ClientSecret: ${TICKET_TO_PAYMENT_SECRET:?}
+      ServiceClients__payment-service: ${PAYMENT_TO_TICKET_SECRET_SHA256:?}
     depends_on:
       ticket-migrate: { condition: service_completed_successfully }
 

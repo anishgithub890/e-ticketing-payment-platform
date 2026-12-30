@@ -609,7 +609,7 @@ Stock rows are always updated in ascending `ticket_type_id`, so two mixed orders
 | `GET /api/ticket-types` | Public | - | `[{code, name, priceMinor, currency, quota, available}]` | - |
 | `POST /api/orders` | Public + `Idempotency-Key` (UUID) | `{items:[{code, quantity}]}` | `201` new, `200` replay: `{orderId, status, canPay, items, totalMinor, currency, expiresAt, serverTime, checkoutToken}` | `409 INSUFFICIENT_STOCK`, `409 CHECKOUT_SESSION_ENDED`, `422 IDEMPOTENCY_KEY_REUSED` |
 | `GET /api/orders/{id}` | Checkout token | - | Order as above without the token, plus `paymentId` (null until registered) | `404` |
-| `POST /api/orders/{id}/payment` | Checkout token | - | `{paymentId}`, same result every time, also once `PAID` | `409 ORDER_EXPIRED`, `503 PAYMENT_UNAVAILABLE` |
+| `POST /api/orders/{id}/payment` | Checkout token | - | `{paymentId}`, same result every time, also once `PAID` or when a payment started in time passes the deadline | `409 ORDER_EXPIRED`, `503 PAYMENT_UNAVAILABLE` |
 | `POST /internal/payment-events` | Client: payment | Event below | `200`, also for duplicates | `409 EVENT_CONFLICT` if the amount, currency or an already stored payment ID differs, `409 ORDER_STATE_CONFLICT` if expired |
 | `POST /api/backoffice/session` | Public, rate limited | `{username, password}` | `200` + cookie | `401` (same message for unknown user) |
 | `GET` / `DELETE /api/backoffice/session` | Admin | - | Current user / signed out | `401` |

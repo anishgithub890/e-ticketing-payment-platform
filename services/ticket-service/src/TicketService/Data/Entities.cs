@@ -1,0 +1,52 @@
+namespace TicketService.Data;
+
+public static class OrderStatus
+{
+    public const string PendingPayment = "PENDING_PAYMENT";
+    public const string Paid = "PAID";
+    public const string Expired = "EXPIRED";
+}
+
+public sealed class TicketType
+{
+    public required short Id { get; init; }
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public required long PriceMinor { get; init; }
+    public required string Currency { get; init; }
+    public TicketInventory? Inventory { get; init; }
+}
+
+public sealed class TicketInventory
+{
+    public required short TicketTypeId { get; init; }
+    public required int Quota { get; init; }
+    public required int Reserved { get; init; }
+    public required int Sold { get; init; }
+}
+
+public sealed class Order
+{
+    public required Guid Id { get; init; }
+    public required string Status { get; init; }
+    public required long TotalMinor { get; init; }
+    public required string Currency { get; init; }
+    public required Guid IdempotencyKey { get; init; }
+    public required byte[] RequestHash { get; init; }
+    public required byte[] CheckoutTokenHash { get; init; }
+    public required string TokenKeyId { get; init; }
+    public Guid? PaymentId { get; init; }
+    public required DateTimeOffset ExpiresAt { get; init; }
+    public required DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? PaidAt { get; init; }
+    public List<OrderItem> Items { get; init; } = [];
+}
+
+public sealed class OrderItem
+{
+    public required Guid OrderId { get; init; }
+    public required short TicketTypeId { get; init; }
+    public required int Quantity { get; init; }
+    public required long UnitPriceMinor { get; init; }
+    public TicketType? TicketType { get; init; }
+}
