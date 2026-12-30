@@ -12,7 +12,7 @@ const CLIENT_ID = "payment-service";
 const TIMEOUT_MS = 3000;
 const MAX_BACKOFF_MS = 60_000;
 const ATTEMPTS_BEFORE_ALARM = 10;
-const REFUSED = new Set(["HTTP 409", "HTTP 422"]);
+const REFUSED = new Set(["HTTP 400", "HTTP 409", "HTTP 422"]);
 
 /** Sends the waiting events for one receiver. An event is repeated until it is accepted, and never dropped. */
 export async function sendWaitingEvents(db: Queryable, receiver: Receiver, log: FastifyBaseLogger): Promise<void> {

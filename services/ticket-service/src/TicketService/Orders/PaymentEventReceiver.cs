@@ -9,82 +9,97 @@ namespace TicketService.Orders;
 public sealed partial class PaymentEventReceiver(
     TicketDbContext database, TicketStock stock, ILogger<PaymentEventReceiver> logger)
 {
-    private const string PaymentSucceeded = "payment.succeeded";
-
     public async Task<PaymentEventResult> ApplyAsync(PaymentEvent paymentEvent, CancellationToken cancellationToken)
     {
-        if (paymentEvent.Type != PaymentSucceeded || paymentEvent.Data is null)
-        {
-            throw ApiException.Invalid("UNSUPPORTED_EVENT", "This event type is not supported.");
-        }
-
-        var orderId = paymentEvent.Data.OrderId;
+        var received = PaymentEventRules.Read(paymentEvent);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await TryMarkPaidAsync(paymentEvent, cancellationToken))
+        if (await TryAcceptAsync(received, cancellationToken))
         {
-            await stock.MarkSoldAsync(orderId, cancellationToken);
+            await stock.MarkSoldAsync(received.OrderId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return new PaymentEventResult(orderId, OrderStatus.Paid);
+            return new PaymentEventResult(received.OrderId, OrderStatus.Paid);
         }
 
         await transaction.RollbackAsync(cancellationToken);
-        return await ExplainAsync(paymentEvent, cancellationToken);
+        return await ExplainAsync(received, cancellationToken);
     }
 
     /// <summary>
     /// One statement checks and changes the order, so of several simultaneous events only one succeeds.
     /// The stored payment ID may still be empty: the payment can succeed before that ID was saved.
     /// </summary>
-    private async Task<bool> TryMarkPaidAsync(PaymentEvent paymentEvent, CancellationToken cancellationToken)
+    private async Task<bool> TryAcceptAsync(AcceptedPaymentEvent received, CancellationToken cancellationToken)
     {
-        var data = paymentEvent.Data;
-        var paidAt = paymentEvent.OccurredAt.ToUniversalTime();
         try
         {
             var updated = await database.Orders
-                .Where(order => order.Id == data.OrderId
+                .Where(order => order.Id == received.OrderId
                     && order.Status == OrderStatus.PendingPayment
-                    && order.TotalMinor == data.AmountMinor
-                    && order.Currency == data.Currency
-                    && (order.PaymentId == null || order.PaymentId == data.PaymentId))
+                    && order.TotalMinor == received.AmountMinor
+                    && order.Currency == received.Currency
+                    && (order.PaymentId == null || order.PaymentId == received.PaymentId))
                 .ExecuteUpdateAsync(
                     set => set
                         .SetProperty(order => order.Status, OrderStatus.Paid)
-                        .SetProperty(order => order.PaymentId, data.PaymentId)
-                        .SetProperty(order => order.PaidAt, paidAt),
+                        .SetProperty(order => order.PaymentId, received.PaymentId)
+                        .SetProperty(order => order.PaidAt, received.OccurredAt),
                     cancellationToken);
-            return updated == 1;
+            if (updated == 0)
+            {
+                return false;
+            }
+
+            database.PaymentEvents.Add(received);
+            await database.SaveChangesAsync(cancellationToken);
+            return true;
         }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (Exception exception) when (IsUniqueViolation(exception))
         {
-            // This payment already belongs to a different order.
+            // This event, payment or transaction already belongs to a different order.
             return false;
         }
     }
 
-    private async Task<PaymentEventResult> ExplainAsync(PaymentEvent paymentEvent, CancellationToken cancellationToken)
+    private async Task<PaymentEventResult> ExplainAsync(
+        AcceptedPaymentEvent received, CancellationToken cancellationToken)
     {
-        var data = paymentEvent.Data;
         var order = await database.Orders.AsNoTracking()
-            .SingleOrDefaultAsync(found => found.Id == data.OrderId, cancellationToken)
+            .SingleOrDefaultAsync(found => found.Id == received.OrderId, cancellationToken)
             ?? throw ApiException.NotFound("ORDER_NOT_FOUND", "The order does not exist.");
+        var accepted = await database.PaymentEvents.AsNoTracking()
+            .SingleOrDefaultAsync(found => found.OrderId == received.OrderId, cancellationToken);
 
-        var matches = order.TotalMinor == data.AmountMinor && order.Currency == data.Currency
-            && (order.PaymentId is null || order.PaymentId == data.PaymentId);
-        if (order.Status == OrderStatus.Paid && matches)
+        if (order.Status == OrderStatus.Paid && IsRepeat(order, accepted, received))
         {
             return new PaymentEventResult(order.Id, order.Status);
         }
 
-        if (order.Status == OrderStatus.Expired && matches)
+        if (order.Status == OrderStatus.Expired && MatchesOrder(order, received))
         {
-            LogPaidAfterExpiry(logger, order.Id, data.PaymentId);
+            LogPaidAfterExpiry(logger, order.Id, received.PaymentId);
             throw ApiException.Conflict("ORDER_STATE_CONFLICT", "The order has already expired.");
         }
 
-        LogConflict(logger, paymentEvent.EventId, order.Id);
+        LogConflict(logger, received.EventId, order.Id);
         throw ApiException.Conflict("EVENT_CONFLICT", "The event does not match the order.");
     }
+
+    /// <summary>
+    /// Every fact must be equal. An order paid before events were stored has only its own facts to compare.
+    /// </summary>
+    private static bool IsRepeat(Order order, AcceptedPaymentEvent? accepted, AcceptedPaymentEvent received) =>
+        accepted is not null
+            ? accepted == received
+            : MatchesOrder(order, received)
+                && order.PaidAt is { } paidAt && PaymentEventRules.WholeMilliseconds(paidAt) == received.OccurredAt;
+
+    private static bool MatchesOrder(Order order, AcceptedPaymentEvent received) =>
+        order.TotalMinor == received.AmountMinor && order.Currency == received.Currency
+        && (order.PaymentId is null || order.PaymentId == received.PaymentId);
+
+    private static bool IsUniqueViolation(Exception exception) =>
+        (exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState
+            == PostgresErrorCodes.UniqueViolation;
 
     [LoggerMessage(Level = LogLevel.Critical,
         Message = "Payment {PaymentId} succeeded for expired order {OrderId}. This should be impossible")]

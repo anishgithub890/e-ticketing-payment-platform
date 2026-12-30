@@ -174,7 +174,7 @@ test("if one result cannot be saved, the run still waits for the other deliverie
 });
 
 describe("events that need attention", () => {
-  test.each([[409, 0, true], [422, 0, true], [500, 0, false], [500, 9, true]])(
+  test.each([[400, 0, true], [409, 0, true], [422, 0, true], [500, 0, false], [500, 9, true]])(
     "status %i after %i earlier attempts raises an alarm: %s", async (status, attempts, isAlarm) => {
       await pay();
       await owner.query("UPDATE outbox_events SET attempts = $1", [attempts]);

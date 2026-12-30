@@ -22,7 +22,7 @@ def payment_event(**data: Any) -> Json:
             "paymentId": str(uuid4()),
             "orderId": str(uuid4()),
             "transactionId": str(uuid4()),
-            "transactionNo": "TXN-TEST1",
+            "transactionNo": f"TXN-{uuid4().hex}",
             "amountMinor": 70000,
             "currency": "AED",
             "method": "CARD",

@@ -487,7 +487,7 @@ flowchart TB
 
 ```
 PaymentService
-├── PaymentMethodHandler    interface: method, validate(details), start(payment), complete(payment)
+├── PaymentMethodHandler    interface: method, validate(details), start(payment, details), complete(payment, details) for pending methods
 ├── HandlerRegistry         method name → handler
 ├── CardPaymentHandler      start → succeeded
 └── QrPaymentHandler        start → pending until T+8 s; complete → succeeded
@@ -610,7 +610,7 @@ Stock rows are always updated in ascending `ticket_type_id`, so two mixed orders
 | `POST /api/orders` | Public + `Idempotency-Key` (UUID) | `{items:[{code, quantity}]}` | `201` new, `200` replay: `{orderId, status, canPay, items, totalMinor, currency, expiresAt, serverTime, checkoutToken}` | `409 INSUFFICIENT_STOCK`, `409 CHECKOUT_SESSION_ENDED`, `422 IDEMPOTENCY_KEY_REUSED` |
 | `GET /api/orders/{id}` | Checkout token | - | Order as above without the token, plus `paymentId` (null until registered) | `404` |
 | `POST /api/orders/{id}/payment` | Checkout token | - | `{paymentId}`, same result every time, also once `PAID` or when a payment started in time passes the deadline | `409 ORDER_EXPIRED`, `503 PAYMENT_UNAVAILABLE` |
-| `POST /internal/payment-events` | Client: payment | Event below | `200`, also for duplicates | `409 EVENT_CONFLICT` if the amount, currency or an already stored payment ID differs, `409 ORDER_STATE_CONFLICT` if expired |
+| `POST /internal/payment-events` | Client: payment | Event below | `200`, also for duplicates | `409 EVENT_CONFLICT` if any fact differs from the order or from the accepted event, `409 ORDER_STATE_CONFLICT` if expired |
 | `POST /api/backoffice/session` | Public, rate limited | `{username, password}` | `200` + cookie | `401` (same message for unknown user) |
 | `GET` / `DELETE /api/backoffice/session` | Admin | - | Current user / signed out | `401` |
 | `GET /api/backoffice/inventory` | Admin | - | `[{code, quota, reserved, sold, available}]` | `401` |
@@ -624,6 +624,7 @@ Order validation: 1-3 items, unique known codes, whole quantities 1-10.
 - A replay returns the order's **current** status, which may be `PAID` or `EXPIRED`. A failed request such as "sold out" is not remembered, so its key can be used again.
 - `canPay` is true only while the order is pending and before its deadline.
 - **Payment event with no stored payment ID:** the event is trusted because only the Payment Service can send it, and it allows one payment per order. The receiver matches on order, amount and currency, and saves the payment ID in the same update. A *different* stored ID is a conflict.
+- **Repeated payment event:** the accepted event is stored in `payment_events` together with the paid order. A repeat must equal it in event ID, type, payment, order, transaction ID and reference, amount, currency, method and time (in milliseconds). Only the correlation ID may differ. Orders paid before this table existed are compared by order, payment, amount, currency and time.
 - Responses containing the token are sent with `Cache-Control: no-store`.
 
 ### 9.2 Payment Service
@@ -669,7 +670,7 @@ Card validation: 12-19 digits, Luhn check, not expired. Error messages never rep
             "amountMinor": 70000, "currency": "AED", "method": "CARD" } }
 ```
 
-**Duplicate or conflict?** The Ledger inserts with `ON CONFLICT DO NOTHING`. If nothing was inserted, it loads the existing journal and compares event ID, type, transaction, order, amount and currency. All equal: `200`. Any difference: `409`, nothing is written, and an error is logged.
+**Duplicate or conflict?** The Ledger inserts with `ON CONFLICT DO NOTHING`. If nothing was inserted, it loads the existing journal and compares event ID, type, payment, order, transaction ID and reference, amount, currency, method and time (in milliseconds). All equal: `200`. Any difference: `409`, nothing is written, and an error is logged. A payment, transaction or reference can be posted only once per event type. Journals from before payment ID and method were stored have no value there, so those two are not compared for them.
 
 Every service has `GET /health/live` and `GET /health/ready`. One Swagger UI page at `/docs`, served by Web from the files in `contracts/`, documents all three. The Ledger itself stays private.
 
@@ -901,7 +902,7 @@ Tests are written first for business rules. Target: at least 80% coverage per se
 | 10 | Order request containing a price | Rejected |
 | 11 | Simultaneous duplicate payment events, and two expiry workers on one order | Stock moves exactly once |
 | 12 | Two simultaneous requests with one key for the last ticket | Both return the same order |
-| 13 | Same event ID with a different amount, sent to the Ledger and the Ticket Service | `409` from both, nothing changes |
+| 13 | Accepted event sent again with each single fact changed, also simultaneously, to the Ledger and the Ticket Service | `409` from both, nothing changes |
 | 14 | Confirm after the deadline with the expiry worker stopped, then start it | `409`, stock held, then released once |
 | 15 | Retry a successful confirm after the deadline | Original success returned |
 | 16 | Repeat registration unchanged, then with each field changed | `200`, then `409` each time |

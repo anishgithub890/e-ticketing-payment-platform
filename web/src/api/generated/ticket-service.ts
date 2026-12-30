@@ -728,6 +728,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseOfPaymentEventResult"];
                 };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfObject"];
+                };
+            };
             /** @description Unauthorized */
             401: {
                 headers: {

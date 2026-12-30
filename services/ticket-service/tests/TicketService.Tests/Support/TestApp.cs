@@ -216,7 +216,7 @@ public sealed class TestApp : IAsyncDisposable
     public static PaymentEvent EventFor(OrderResponse order, Guid paymentId) => new(
         Guid.NewGuid(), "payment.succeeded", DateTimeOffset.UtcNow, "test",
         new PaymentEventData(
-            paymentId, order.OrderId, Guid.NewGuid(), "TXN-1", order.TotalMinor, order.Currency, "CARD"));
+            paymentId, order.OrderId, Guid.NewGuid(), $"TXN-{Guid.NewGuid():N}", order.TotalMinor, order.Currency, "CARD"));
 
     public static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {

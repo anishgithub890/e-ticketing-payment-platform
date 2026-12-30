@@ -5,7 +5,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 
-from tests.support import Json, Ledger, count, payment_event
+from tests.support import Json, Ledger, change_history, count, payment_event
 
 
 def test_a_payment_becomes_one_journal_with_two_lines(
@@ -66,6 +66,9 @@ def test_key_5_twenty_simultaneous_copies_make_one_journal(
         {"amountMinor": 1},
         {"orderId": str(uuid4())},
         {"transactionId": str(uuid4())},
+        {"transactionNo": "TXN-OTHER"},
+        {"paymentId": str(uuid4())},
+        {"method": "QR"},
     ],
 )
 def test_key_13_the_same_event_id_with_other_values_is_refused(
@@ -83,6 +86,55 @@ def test_key_13_the_same_event_id_with_other_values_is_refused(
     assert response.json()["error"]["code"] == "EVENT_CONFLICT"
     assert (count(owner, "journals"), count(owner, "lines")) == (1, 2)
     assert "Event refused with EVENT_CONFLICT" in caplog.text
+
+
+def test_the_same_event_with_another_time_is_refused(ledger: Ledger) -> None:
+    event = payment_event()
+    ledger.send(event)
+
+    assert ledger.send({**event, "occurredAt": "2026-12-30T12:00:00.124Z"}).status_code == 409
+    # The same moment, written for another time zone.
+    assert ledger.send({**event, "occurredAt": "2026-12-30T16:00:00.123+04:00"}).status_code == 200
+
+
+def test_of_simultaneous_conflicting_events_exactly_one_version_is_posted(
+    ledger: Ledger, owner: psycopg.Connection
+) -> None:
+    first = payment_event()
+    second = {**first, "data": {**first["data"], "transactionNo": "TXN-OTHER"}}
+
+    with ThreadPoolExecutor(20) as threads:
+        responses = list(threads.map(ledger.send, [first, second] * 10))
+
+    assert sorted(response.status_code for response in responses) == [200] * 9 + [201] + [409] * 10
+    winners = {index % 2 for index, response in enumerate(responses) if response.is_success}
+    assert len(winners) == 1
+    assert (count(owner, "journals"), count(owner, "lines")) == (1, 2)
+
+
+@pytest.mark.parametrize("field", ["transactionNo", "paymentId"])
+def test_a_reference_or_payment_cannot_be_used_by_two_transactions(
+    ledger: Ledger, owner: psycopg.Connection, field: str
+) -> None:
+    first = payment_event()
+    ledger.send(first)
+
+    response = ledger.send(payment_event(**{field: first["data"][field]}))
+
+    assert response.status_code == 409
+    assert count(owner, "journals") == 1
+
+
+def test_a_journal_from_before_these_facts_were_stored_is_compared_with_what_is_known(
+    ledger: Ledger, owner: psycopg.Connection
+) -> None:
+    event = payment_event()
+    ledger.send(event)
+    change_history(owner, "UPDATE journal_entries SET payment_id = NULL, method = NULL")
+
+    assert ledger.send(event).status_code == 200
+    changed = {**event, "data": {**event["data"], "transactionNo": "TXN-OTHER"}}
+    assert ledger.send(changed).status_code == 409
 
 
 def test_a_transaction_cannot_be_posted_again_under_a_new_event(

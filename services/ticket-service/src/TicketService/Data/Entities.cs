@@ -42,6 +42,21 @@ public sealed class Order
     public List<OrderItem> Items { get; init; } = [];
 }
 
+/// <summary>The event that made an order paid, exactly as it was accepted. Never changes.</summary>
+public sealed record AcceptedPaymentEvent
+{
+    public required Guid EventId { get; init; }
+    public required string EventType { get; init; }
+    public required Guid OrderId { get; init; }
+    public required Guid PaymentId { get; init; }
+    public required Guid TransactionId { get; init; }
+    public required string TransactionNo { get; init; }
+    public required long AmountMinor { get; init; }
+    public required string Currency { get; init; }
+    public required string Method { get; init; }
+    public required DateTimeOffset OccurredAt { get; init; }
+}
+
 public sealed class AdminUser
 {
     public required Guid Id { get; init; }

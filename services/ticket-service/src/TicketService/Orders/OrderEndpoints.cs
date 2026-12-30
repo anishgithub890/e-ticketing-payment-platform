@@ -27,7 +27,7 @@ public static class OrderEndpoints
         app.MapPost("/internal/payment-events", ReceivePaymentEventAsync)
             .WithName("ReceivePaymentEvent")
             .WithSummary("Called by the Payment Service only, with its client ID and secret.")
-            .WithErrors(401, 404, 409, 422);
+            .WithErrors(400, 401, 404, 409, 422);
     }
 
     private static async Task<Results<Created<ApiResponse<OrderResponse>>, Ok<ApiResponse<OrderResponse>>>> CreateAsync(

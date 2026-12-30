@@ -24,8 +24,16 @@ def insert(
         connection.execute(
             """INSERT INTO journal_entries (id, event_id, event_type, transaction_id,
                  transaction_no, order_id, description, amount_minor, currency, occurred_at)
-               VALUES (%s, %s, %s, %s, 'TXN-1', %s, 'test', %s, 'AED', now())""",
-            (journal_id, uuid4(), event_type, transaction_id or uuid4(), uuid4(), amount),
+               VALUES (%s, %s, %s, %s, %s, %s, 'test', %s, 'AED', now())""",
+            (
+                journal_id,
+                uuid4(),
+                event_type,
+                transaction_id or uuid4(),
+                f"TXN-{uuid4().hex}",
+                uuid4(),
+                amount,
+            ),
         )
         add_lines(connection, journal_id, lines)
     return journal_id

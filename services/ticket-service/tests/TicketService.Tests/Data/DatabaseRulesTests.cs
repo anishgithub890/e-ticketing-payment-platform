@@ -14,6 +14,8 @@ public sealed class DatabaseRulesTests(TestDatabase database) : DatabaseTest(dat
     [InlineData("UPDATE orders SET total_minor = 1", PostgresErrorCodes.InsufficientPrivilege)]
     [InlineData("UPDATE orders SET expires_at = now()", PostgresErrorCodes.InsufficientPrivilege)]
     [InlineData("UPDATE order_items SET quantity = 1", PostgresErrorCodes.InsufficientPrivilege)]
+    [InlineData("UPDATE payment_events SET amount_minor = 1", PostgresErrorCodes.InsufficientPrivilege)]
+    [InlineData("DELETE FROM payment_events", PostgresErrorCodes.InsufficientPrivilege)]
     [InlineData("DELETE FROM orders", PostgresErrorCodes.InsufficientPrivilege)]
     [InlineData("UPDATE orders SET status = 'PAID'", PostgresErrorCodes.CheckViolation)]
     [InlineData("UPDATE orders SET status = 'PAID', paid_at = now()", PostgresErrorCodes.CheckViolation)]
