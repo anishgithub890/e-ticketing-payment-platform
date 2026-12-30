@@ -31,8 +31,6 @@ addopts = "--cov=app --cov-report=term --cov-report=xml --cov-fail-under=80"
 
 [tool.coverage.run]
 branch = true
-# main.py only wires real infrastructure. The running stack check covers it.
-omit = ["app/main.py"]
 
 [tool.ruff]
 line-length = 100

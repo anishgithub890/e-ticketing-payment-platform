@@ -1,6 +1,6 @@
 # E-Ticketing & Payment Simulation Platform
 
-[![CI](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml)
+[![CI](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/anishgithub890/e-ticketing-payment-platform/actions/workflows/ci.yml) [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=anishgithub890_e-ticketing-payment-platform&metric=alert_status)](https://sonarcloud.io/project/overview?id=anishgithub890_e-ticketing-payment-platform) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=anishgithub890_e-ticketing-payment-platform&metric=coverage)](https://sonarcloud.io/project/overview?id=anishgithub890_e-ticketing-payment-platform)
 
 A solution to the *Full-Stack Engineer Code Challenge*: customers buy event tickets, pay by simulated card or QR code, and every payment is recorded in a double-entry ledger.
 
@@ -577,13 +577,13 @@ To try it, run step 3 again without its first line. The transaction ID stays the
 
 ## 11. Testing and quality
 
-Results of 30 December 2026. The badge at the top shows the current state of CI.
+Results of 30 December 2026. The badges at the top show the current state of CI and SonarQube.
 
 | Part | Tests | Line coverage | Command, from its folder |
 |---|---|---|---|
 | Ticket Service | 156 | 86.1% | `dotnet test`, or without a .NET SDK `./scripts/test-ticket-service.sh` from the root |
 | Payment Service | 145 | 97.9% | `npm ci`, then `npm test` |
-| Ledger Service | 88 | 98.8% | `uv run pytest` |
+| Ledger Service | 90 | 99.3% | `uv run pytest` |
 | Web | 95 | 99.1% | `npm ci`, then `npm test` |
 | Browser, desktop and phone | 28 | – | In `e2e` with the stack running: `npm ci`, then `npm test`. Uses the installed Chrome |
 | Running stack | 48 checks | – | `./scripts/verify-stack.sh` |
@@ -600,6 +600,18 @@ The service tests run against a real PostgreSQL in Docker, not a replacement. Th
 | Ledger outage | Tested by hand on 30 December 2026: with the Ledger Service stopped, a purchase finished and its ticket was issued. The missing journal was posted after the restart |
 | Admission tickets | One per purchased unit, also after a failure. Codes from downloaded PDFs are scanned |
 | Card data | Checked by hand on 30 December 2026: the test card number is in none of the databases or logs |
+
+### SonarQube Cloud
+
+One project covers all four parts: [open the dashboard](https://sonarcloud.io/project/overview?id=anishgithub890_e-ticketing-payment-platform). After the tests on `main`, CI runs [`scripts/sonar.sh`](scripts/sonar.sh), sends the coverage reports and waits for the Quality Gate. If the gate fails, the job fails.
+
+The coverage there differs from the table above, because SonarQube also counts branches and measures the C# code from its own test run.
+
+To connect a copy of this repository, on the free plan for public projects:
+
+1. Create the project in SonarQube Cloud and turn off Automatic Analysis under Administration → Analysis Method.
+2. In GitHub, save a SonarQube token as the secret `SONAR_TOKEN`.
+3. Add the variables `SONAR_PROJECT_KEY` and `SONAR_ORGANIZATION`. Without them the job is skipped.
 
 ## 12. Security
 
