@@ -47,6 +47,9 @@ undo() {
 
 kubectl apply -k database
 kube rollout status statefulset/postgres --timeout 180s
+# A new cluster is still installing Traefik, and until then it does not know this resource type.
+kubectl wait --for=create crd/middlewares.traefik.io --timeout 180s
+kubectl wait --for=condition=established crd/middlewares.traefik.io --timeout 60s
 run_migrations
 
 before=()
