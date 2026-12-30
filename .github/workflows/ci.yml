@@ -87,6 +87,8 @@ jobs:
       - run: shellcheck -S warning -x scripts/*.sh deploy/scripts/*.sh
 
   images-and-stack:
+    # Publishes images, so everything else must have passed.
+    needs: [ticket-service, node, ledger-service, secret-scan, scripts]
     runs-on: ubuntu-24.04
     permissions: { contents: read, packages: write }
     steps:
@@ -113,7 +115,7 @@ jobs:
   # Runs only when a server is configured in the repository settings, see README.
   deploy:
     if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
-    needs: [ticket-service, node, ledger-service, secret-scan, scripts, images-and-stack]
+    needs: [images-and-stack]
     runs-on: ubuntu-24.04
     environment: { name: production, url: "https://${{ vars.DEPLOY_DOMAIN }}" }
     concurrency: { group: deploy }

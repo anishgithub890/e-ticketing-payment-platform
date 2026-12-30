@@ -60,5 +60,13 @@ check "the ledger is not reachable from another namespace" fails kubectl run pro
   --image "$prefix/web:first" --command -- wget -qO- -T 3 http://ledger-service.eticket:8080/health/live
 check "a release whose migration fails is refused" fails ./deploy/scripts/release.sh "$prefix" broken "$domain"
 check "the first release still runs" ./deploy/scripts/smoke-test.sh "https://$domain" "${resolve[@]}"
+
+sold() { kube exec postgres-0 -- psql -U postgres -d ticket_db -tAc "SELECT sum(sold) FROM ticket_inventory"; }
+check "the purchase is in the database" test "$(sold)" -gt 0
+check "the demo reset needs the domain as confirmation" fails ./deploy/scripts/reset-demo.sh <<<"no"
+check "a refused reset deletes nothing" test "$(sold)" -gt 0
+check "the demo reset starts the same version again" ./deploy/scripts/reset-demo.sh <<<"$domain"
+check "the demo has full stock again" test "$(sold)" -eq 0
+check "the shop works after the reset" ./deploy/scripts/smoke-test.sh "https://$domain" "${resolve[@]}"
 kubectl -n eticket get pods
 echo "The Kubernetes deployment works."

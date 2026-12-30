@@ -12,6 +12,11 @@ services=(ticket-service payment-service ledger-service web)
 fill_in() { sed -e "s|IMAGE_PREFIX|$prefix|g" -e "s|RELEASE|$release|g" -e "s|DOMAIN|$domain|g"; }
 kube() { kubectl --namespace eticket "$@"; }
 
+revision_of() {
+  kube get deployment "$1" --ignore-not-found \
+    -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}'
+}
+
 run_migrations() {
   local state
   kube delete job migrate --ignore-not-found --wait >/dev/null
@@ -30,14 +35,22 @@ run_migrations() {
 undo() {
   echo "The new version did not become ready. Going back to the previous one." >&2
   kube get pods >&2
-  # On the very first release there is nothing to go back to.
-  for service in "${services[@]}"; do kube rollout undo "deployment/$service" >&2 || true; done
+  local index service
+  for index in "${!services[@]}"; do
+    service="${services[$index]}"
+    # A service that this release did not change must stay as it is.
+    # On the very first release there is nothing to go back to.
+    [[ -z "${before[$index]}" || "$(revision_of "$service")" == "${before[$index]}" ]] && continue
+    kube rollout undo "deployment/$service" --to-revision "${before[$index]}" >&2 || true
+  done
 }
 
 kubectl apply -k database
 kube rollout status statefulset/postgres --timeout 180s
 run_migrations
 
+before=()
+for service in "${services[@]}"; do before+=("$(revision_of "$service")"); done
 kubectl kustomize app | fill_in | kubectl apply -f -
 for service in "${services[@]}"; do
   kube rollout status "deployment/$service" --timeout 150s || { undo; exit 1; }
