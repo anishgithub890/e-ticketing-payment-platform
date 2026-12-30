@@ -20,7 +20,8 @@ export async function expectReceipt(page: Page): Promise<void> {
 }
 
 export async function transactionId(page: Page): Promise<string> {
-  const value = await page.getByText("Transaction ID").locator("xpath=following-sibling::dd").innerText();
+  const receipt = page.getByRole("article", { name: "Receipt" });
+  const value = await receipt.getByText("Transaction ID").locator("xpath=following-sibling::dd").innerText();
   expect(value).toMatch(/^TXN-[0-9A-Z]{16}$/);
   return value;
 }

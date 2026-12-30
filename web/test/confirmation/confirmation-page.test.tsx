@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { saveCheckoutToken } from "../../src/common/session-store";
-import { fakeApi, inTurn, noAnswer, ok, order, ORDER_ID, paidByCard, payment, refused, ROUTES, TOKEN, waitingForQr } from "../support/fake-api";
+import { fakeApi, inTurn, noAnswer, ok, order, ORDER_ID, orderTickets, paidByCard, payment, refused, ROUTES, TOKEN, waitingForQr } from "../support/fake-api";
 import { renderApp } from "../support/render-app";
 
 const paid = () => ok(order({ status: "PAID" }));
@@ -12,7 +12,7 @@ function openConfirmation() {
 }
 
 test("shows the transaction ID, reference and time, also after a refresh", async () => {
-  fakeApi({ [ROUTES.order]: paid, [ROUTES.payment]: () => ok(paidByCard()) });
+  fakeApi({ [ROUTES.order]: paid, [ROUTES.orderTickets]: () => ok(orderTickets()), [ROUTES.payment]: () => ok(paidByCard()) });
   openConfirmation();
 
   const text = (await screen.findByRole("article", { name: "Receipt" })).textContent;
@@ -27,7 +27,7 @@ test("shows the transaction ID, reference and time, also after a refresh", async
 });
 
 test("shows the receipt at once and confirms the tickets when they are ready", async () => {
-  fakeApi({ [ROUTES.order]: inTurn(() => ok(order()), paid), [ROUTES.payment]: () => ok(paidByCard()) });
+  fakeApi({ [ROUTES.order]: inTurn(() => ok(order()), paid), [ROUTES.orderTickets]: () => ok(orderTickets()), [ROUTES.payment]: () => ok(paidByCard()) });
   openConfirmation();
 
   expect(await screen.findByText("Finalising your tickets…")).toBeDefined();
@@ -37,7 +37,7 @@ test("shows the receipt at once and confirms the tickets when they are ready", a
 test("names the QR scheme that was used", async () => {
   fakeApi({
     [ROUTES.order]: paid,
-    [ROUTES.payment]: () => ok({ ...paidByCard(), method: "QR", display: { scheme: "QRIS" } }),
+    [ROUTES.orderTickets]: () => ok(orderTickets()), [ROUTES.payment]: () => ok({ ...paidByCard(), method: "QR", display: { scheme: "QRIS" } }),
   });
   openConfirmation();
 
@@ -48,7 +48,7 @@ test.each([
   ["unpaid", payment],
   ["still processing", waitingForQr],
 ])("an order that is %s goes back to checkout", async (_name, current) => {
-  fakeApi({ [ROUTES.order]: () => ok(order()), [ROUTES.payment]: () => ok(current()) });
+  fakeApi({ [ROUTES.order]: () => ok(order()), [ROUTES.orderTickets]: () => ok(orderTickets()), [ROUTES.payment]: () => ok(current()) });
   const { router } = openConfirmation();
 
   await screen.findByRole("heading", { name: "Checkout" });
@@ -63,7 +63,7 @@ test("another person's order is not shown", async () => {
 });
 
 test("when the receipt cannot be loaded, trying again loads it", async () => {
-  fakeApi({ [ROUTES.order]: paid, [ROUTES.payment]: inTurn(noAnswer, noAnswer, noAnswer, () => ok(paidByCard())) });
+  fakeApi({ [ROUTES.order]: paid, [ROUTES.orderTickets]: () => ok(orderTickets()), [ROUTES.payment]: inTurn(noAnswer, noAnswer, noAnswer, () => ok(paidByCard())) });
   const { user } = openConfirmation();
 
   await user.click(await screen.findByRole("button", { name: "Try again" }));

@@ -5,19 +5,29 @@ import { Loading } from "../common/Loading";
 import { FailureNotice } from "../common/Notice";
 import { PageHeading } from "../common/PageHeading";
 import { Receipt } from "./Receipt";
+import { IssuedTickets } from "./tickets/IssuedTickets";
 
 export function ConfirmationPage() {
   const { orderId = "" } = useParams();
   const checkout = useCheckout(orderId, true);
-  if (checkout.kind === "ready" && checkout.payment.transaction === null) {
-    return <Navigate to={`/checkout/${orderId}`} replace />;
-  }
   if (checkout.kind === "ready") {
+    const { order, payment, token } = checkout;
+    if (payment.transaction === null) {
+      return <Navigate to={`/checkout/${orderId}`} replace />;
+    }
     return (
       <>
-        <PageHeading>Payment complete</PageHeading>
-        <Receipt order={checkout.order} payment={checkout.payment} />
-        <p>
+        <div className="no-print">
+          <PageHeading>Payment complete</PageHeading>
+          <Receipt order={order} payment={payment} />
+        </div>
+        <IssuedTickets
+          orderId={orderId}
+          token={token}
+          isPaid={order.status === "PAID"}
+          transactionNo={payment.transaction.transactionId}
+        />
+        <p className="no-print">
           <Link to="/">Buy more tickets</Link>
         </p>
       </>

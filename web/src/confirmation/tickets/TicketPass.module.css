@@ -1,0 +1,114 @@
+/* The same paper ticket as in the shop. The code is always black on white, so every scanner can read it. */
+.item {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.pass {
+  --stub: 272px;
+  --notch: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper, var(--premium));
+  color: var(--text, var(--ink));
+  overflow: hidden;
+  mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, transparent 98%, black) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, transparent 98%, black) bottom / 100% 51%
+      no-repeat;
+}
+
+.gold {
+  --paper: var(--gold);
+}
+
+.premium {
+  --paper: var(--premium);
+}
+
+.vip {
+  --paper: var(--ink);
+  --text: white;
+}
+
+.face {
+  display: grid;
+  align-content: space-between;
+  gap: 24px;
+  padding: clamp(18px, 3vw, 32px);
+}
+
+.face h3 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-stretch: 125%;
+  font-weight: 880;
+  line-height: 1;
+}
+
+.price {
+  margin-top: 8px;
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.facts dt {
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.stub {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  border-left: 2px dashed var(--ink);
+  background: white;
+  color: var(--ink);
+  text-align: center;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+@media screen and (max-width: 700px) {
+  .pass {
+    grid-template-columns: minmax(0, 1fr);
+    mask: none;
+  }
+
+  .stub {
+    border-top: 2px dashed var(--ink);
+    border-left: 0;
+  }
+}
+
+@media print {
+  .item {
+    break-inside: avoid;
+  }
+
+  .pass {
+    print-color-adjust: exact;
+  }
+}

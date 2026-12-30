@@ -46,3 +46,14 @@
   display: flex;
   gap: 24px;
 }
+
+@media print {
+  .page {
+    display: block;
+  }
+
+  .main {
+    padding: 0;
+    background: none;
+  }
+}

@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { Payment } from "../../src/api/payments";
-import type { Order, TicketType } from "../../src/api/tickets";
+import type { Order, OrderTickets, TicketType } from "../../src/api/tickets";
 
 export interface Call {
   readonly route: string;
@@ -93,6 +93,29 @@ export function payment(changes: Partial<Payment> = {}): Payment {
   };
 }
 
+export function orderTickets(changes: Partial<OrderTickets> = {}): OrderTickets {
+  return {
+    orderId: ORDER_ID,
+    transactionNo: "TXN-TEST1",
+    currency: "AED",
+    tickets: [
+      ["GOLD", "Gold", 10000] as const,
+      ["GOLD", "Gold", 10000] as const,
+      ["VIP", "VIP", 50000] as const,
+    ].map(([code, name, unitPriceMinor], index) => ({
+      ticketNo: `TKT-00000000000${String(index + 1)}`,
+      sequenceNo: index + 1,
+      code,
+      name,
+      unitPriceMinor,
+      status: "VALID",
+      issuedAt: "2026-12-30T12:00:01.000Z",
+      admissionCode: `ETICKET-ADMIT:1:${String(index + 1).repeat(43)}`,
+    })),
+    ...changes,
+  };
+}
+
 export const paidByCard = (): Payment =>
   payment({
     status: "SUCCEEDED",
@@ -121,6 +144,7 @@ export const ROUTES = {
   tickets: "GET /api/ticket-types",
   createOrder: "POST /api/orders",
   order: `GET /api/orders/${ORDER_ID}`,
+  orderTickets: `GET /api/orders/${ORDER_ID}/tickets`,
   register: `POST /api/orders/${ORDER_ID}/payment`,
   payment: `GET /api/payments/${PAYMENT_ID}`,
   confirm: `POST /api/payments/${PAYMENT_ID}/confirm`,
